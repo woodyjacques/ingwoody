@@ -1,20 +1,23 @@
 import { useEffect, useState } from "react";
 import { PROFILE } from "../config";
-import { WhatsAppIcon } from "./Icons";
+import { useI18n } from "../i18n/context";
+import { LANGS } from "../i18n/translations";
+import { WhatsAppIcon, SunIcon, MoonIcon } from "./Icons";
 
-const links = [
-  { href: "#sobre-mi", label: "Sobre mí" },
-  { href: "#servicios", label: "Servicios" },
-  { href: "#videos", label: "Videos" },
-  { href: "#proyectos", label: "Proyectos" },
-  { href: "#reels", label: "Reels" },
-  { href: "#redes", label: "Redes" },
-  { href: "#contacto", label: "Contacto" },
-];
-
-export default function Nav() {
+export default function Nav({ theme, onToggleTheme }) {
+  const { t, lang, setLang } = useI18n();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+
+  const links = [
+    { href: "#sobre-mi", label: t.nav.about },
+    { href: "#servicios", label: t.nav.services },
+    { href: "#videos", label: t.nav.videos },
+    { href: "#proyectos", label: t.nav.projects },
+    { href: "#reels", label: t.nav.reels },
+    { href: "#redes", label: t.nav.socials },
+    { href: "#contacto", label: t.nav.contact },
+  ];
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -22,6 +25,34 @@ export default function Nav() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  const controls = (
+    <div className="nav__controls">
+      <div className="lang" role="group" aria-label={t.nav.language}>
+        {LANGS.map((l) => (
+          <button
+            key={l.code}
+            type="button"
+            className={`lang__btn ${lang === l.code ? "is-active" : ""}`}
+            aria-pressed={lang === l.code}
+            title={l.name}
+            onClick={() => setLang(l.code)}
+          >
+            {l.label}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        className="theme-btn"
+        onClick={onToggleTheme}
+        aria-label={theme === "dark" ? t.nav.light : t.nav.dark}
+        title={theme === "dark" ? t.nav.light : t.nav.dark}
+      >
+        {theme === "dark" ? <SunIcon width={18} height={18} /> : <MoonIcon width={18} height={18} />}
+      </button>
+    </div>
+  );
 
   return (
     <header className={`nav ${scrolled ? "nav--scrolled" : ""}`}>
@@ -37,14 +68,17 @@ export default function Nav() {
               {l.label}
             </a>
           ))}
+          <div className="nav__mobile-controls">{controls}</div>
           <a href="#contacto" className="btn btn--primary btn--sm nav__cta" onClick={() => setOpen(false)}>
-            <WhatsAppIcon width={18} height={18} /> Agendar
+            <WhatsAppIcon width={18} height={18} /> {t.nav.book}
           </a>
         </nav>
 
+        <div className="nav__desktop-controls">{controls}</div>
+
         <button
           className={`nav__toggle ${open ? "is-open" : ""}`}
-          aria-label={open ? "Cerrar menú" : "Abrir menú"}
+          aria-label={open ? t.nav.closeMenu : t.nav.openMenu}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >

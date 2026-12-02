@@ -1,5 +1,6 @@
 import { YOUTUBE_CHANNEL_URL, YOUTUBE_VIDEOS } from "../config";
-import { YouTubeIcon, ArrowIcon } from "./Icons";
+import { YouTubeIcon } from "./Icons";
+import { useI18n } from "../i18n/context";
 import AutoSlider from "./AutoSlider";
 
 const PlayIcon = () => (
@@ -10,6 +11,7 @@ const PlayIcon = () => (
 
 /** Tarjeta de video: al hacer clic abre el video directamente en YouTube. */
 function YouTubeCard({ id, title, vertical = false }) {
+  const { t } = useI18n();
   const href = vertical
     ? `https://www.youtube.com/shorts/${id}`
     : `https://www.youtube.com/watch?v=${id}`;
@@ -23,7 +25,7 @@ function YouTubeCard({ id, title, vertical = false }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      aria-label={`Ver en YouTube: ${title}`}
+      aria-label={`${t.videos.watchOn}: ${title}`}
       draggable={false}
     >
       <div className="yt__frame">
@@ -41,7 +43,7 @@ function YouTubeCard({ id, title, vertical = false }) {
           }}
           onError={(e) => { e.currentTarget.src = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`; }}
         />
-        <span className="yt__play"><PlayIcon /> <b>{vertical ? "Ver" : "Reproducir"}</b></span>
+        <span className="yt__play"><PlayIcon /> <b>{t.videos.play}</b></span>
       </div>
       <h4 className="yt__title">{title}</h4>
     </a>
@@ -49,20 +51,20 @@ function YouTubeCard({ id, title, vertical = false }) {
 }
 
 export default function Videos() {
+  const { t } = useI18n();
+  const v = t.videos;
   return (
     <section id="videos" className="section videos">
       <div className="container">
         <div className="section__head section__head--row reveal">
           <div>
-            <span className="eyebrow">Videos</span>
-            <h2 className="section__title">Mis videos en YouTube.</h2>
-            <p className="section__text">
-              Tutoriales, noticias tech y consejos para quienes estudian o trabajan en sistemas.
-            </p>
+            <span className="eyebrow">{v.eyebrow}</span>
+            <h2 className="section__title">{v.title}</h2>
+            <p className="section__text">{v.text}</p>
           </div>
           <div className="section__actions">
             <a href={YOUTUBE_CHANNEL_URL} target="_blank" rel="noreferrer" className="btn btn--ghost">
-              <YouTubeIcon width={18} height={18} /> Suscribirme
+              <YouTubeIcon width={18} height={18} /> {v.subscribe}
             </a>
           </div>
         </div>

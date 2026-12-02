@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { GITHUB_USER, GITHUB_PROFILE_URL, FALLBACK_REPOS, DEPLOYED_SITES } from "../config";
 import { GitHubIcon, ArrowIcon } from "./Icons";
 import AutoSlider from "./AutoSlider";
+import { useI18n, pick } from "../i18n/context";
 
 const LANG_COLORS = {
   JavaScript: "#f1e05a", TypeScript: "#3178c6", HTML: "#e34c26", CSS: "#563d7c",
@@ -9,8 +10,8 @@ const LANG_COLORS = {
   "C#": "#178600", PHP: "#4F5D95", Vue: "#41b883", Shell: "#89e051",
 };
 
-const fmtDate = (iso) =>
-  new Date(iso).toLocaleDateString("es", { month: "short", year: "numeric" });
+const fmtDate = (iso, lang) =>
+  new Date(iso).toLocaleDateString(lang, { month: "short", year: "numeric" });
 
 const StarIcon = (p) => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden {...p}>
@@ -32,16 +33,17 @@ const GlobeIcon = (p) => (
 
 /** Tarjeta de un sitio publicado: captura + nombre + descripción. Abre el sitio en Netlify. */
 function SiteCard({ name, url, image, tag, desc }) {
+  const { t, lang } = useI18n();
   return (
-    <a className="site" href={url} target="_blank" rel="noreferrer" aria-label={`Abrir ${name}`} draggable={false}>
+    <a className="site" href={url} target="_blank" rel="noreferrer" aria-label={`${t.projects.open} ${name}`} draggable={false}>
       <div className="site__shot">
         <img src={image} alt={`Captura de ${name}`} loading="lazy" draggable={false} />
-        <span className="site__tag">{tag}</span>
-        <span className="site__open"><ExternalIcon /> Visitar sitio</span>
+        <span className="site__tag">{pick(tag, lang)}</span>
+        <span className="site__open"><ExternalIcon /> {t.projects.visit}</span>
       </div>
       <div className="site__body">
         <h3>{name}</h3>
-        <p>{desc}</p>
+        <p>{pick(desc, lang)}</p>
         <span className="site__url">{url.replace(/^https?:\/\//, "").replace(/\/$/, "")}</span>
       </div>
     </a>
@@ -49,6 +51,8 @@ function SiteCard({ name, url, image, tag, desc }) {
 }
 
 export default function Projects() {
+  const { t, lang } = useI18n();
+  const pj = t.projects;
   const [repos, setRepos] = useState(FALLBACK_REPOS);
   const [status, setStatus] = useState("loading"); // loading | live | fallback
 
@@ -72,22 +76,20 @@ export default function Projects() {
       <div className="container">
         <div className="section__head section__head--row reveal">
           <div>
-            <span className="eyebrow">Proyectos</span>
-            <h2 className="section__title">Lo que he construido.</h2>
-            <p className="section__text">
-              Sitios y sistemas publicados en producción, además de mi código abierto en GitHub.
-            </p>
+            <span className="eyebrow">{pj.eyebrow}</span>
+            <h2 className="section__title">{pj.title}</h2>
+            <p className="section__text">{pj.text}</p>
           </div>
           <div className="section__actions">
             <a href={GITHUB_PROFILE_URL} target="_blank" rel="noreferrer" className="btn btn--ghost">
-              <GitHubIcon width={18} height={18} /> GitHub
+              <GitHubIcon width={18} height={18} /> {pj.github}
             </a>
           </div>
         </div>
 
         {/* ── Sitios en producción ── */}
         <div className="videos__block reveal">
-          <h3 className="videos__label"><GlobeIcon /> Sitios en producción · {DEPLOYED_SITES.length}</h3>
+          <h3 className="videos__label"><GlobeIcon /> {pj.sites} · {DEPLOYED_SITES.length}</h3>
           <AutoSlider seconds={90} className="slider--sites">
             {DEPLOYED_SITES.map((s) => <SiteCard key={s.url} {...s} />)}
           </AutoSlider>
@@ -96,8 +98,8 @@ export default function Projects() {
         {/* ── Repos de GitHub ── */}
         <div className={`videos__block reveal ${status === "loading" ? "is-loading" : ""}`}>
           <h3 className="videos__label">
-            <GitHubIcon width={20} height={20} /> Código abierto en GitHub
-            {status === "live" && <span className="live-badge"><span className="dot" /> en vivo</span>}
+            <GitHubIcon width={20} height={20} /> {pj.repos}
+            {status === "live" && <span className="live-badge"><span className="dot" /> {pj.live}</span>}
           </h3>
           <AutoSlider seconds={38} className="slider--projects">
             {repos.map((r) => (
@@ -106,7 +108,7 @@ export default function Projects() {
                   <span className="repo__icon"><GitHubIcon width={18} height={18} /></span>
                   <h3>{r.name.replace(/[-_]/g, " ")}</h3>
                 </div>
-                <p>{r.description || "Repositorio público en GitHub."}</p>
+                <p>{r.description || pj.repoFallback}</p>
                 <div className="repo__meta">
                   {r.language && (
                     <span className="repo__lang">
@@ -114,7 +116,7 @@ export default function Projects() {
                     </span>
                   )}
                   <span className="repo__stat"><StarIcon /> {r.stargazers_count}</span>
-                  <span className="repo__date">{fmtDate(r.updated_at)}</span>
+                  <span className="repo__date">{fmtDate(r.updated_at, lang)}</span>
                   <ArrowIcon className="repo__arrow" width={16} height={16} />
                 </div>
               </a>

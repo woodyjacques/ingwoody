@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { TIKTOK_USER, TIKTOK_VIDEOS, PROFILE } from "../config";
 import { TikTokIcon, ArrowIcon } from "./Icons";
 import AutoSlider from "./AutoSlider";
+import { useI18n } from "../i18n/context";
 
 /**
  * Un reel de TikTok con el reproductor oficial por video.
@@ -9,6 +10,7 @@ import AutoSlider from "./AutoSlider";
  * para no cargar todos los reproductores de golpe.
  */
 function TikTokCard({ id, title }) {
+  const { t } = useI18n();
   const ref = useRef(null);
   const [ready, setReady] = useState(false);
 
@@ -29,7 +31,7 @@ function TikTokCard({ id, title }) {
         {ready && (
           <iframe
             src={`https://www.tiktok.com/embed/v2/${id}?lang=es-ES`}
-            title={title || "Video de TikTok"}
+            title={title || t.reels.video}
             allow="encrypted-media; fullscreen; picture-in-picture"
             allowFullScreen
             loading="lazy"
@@ -47,23 +49,23 @@ function TikTokCard({ id, title }) {
 }
 
 export default function TikTokReels() {
+  const { t } = useI18n();
+  const r = t.reels;
   const profile = `https://www.tiktok.com/@${TIKTOK_USER}`;
   return (
     <section id="reels" className="section reels">
       <div className="container">
         <div className="section__head section__head--row reveal">
           <div>
-            <span className="eyebrow">Reels</span>
-            <h2 className="section__title">Contenido corto y directo.</h2>
-            <p className="section__text">
-              Tips rápidos de programación, IA y vida de ingeniero. Toca o pasa el cursor sobre un reel para detenerlo y reproducirlo.
-            </p>
+            <span className="eyebrow">{r.eyebrow}</span>
+            <h2 className="section__title">{r.title}</h2>
+            <p className="section__text">{r.text}</p>
           </div>
           <a href={profile} target="_blank" rel="noreferrer" className="tt-profile">
             <img src={PROFILE.photo} alt="" />
             <span>
               <strong><TikTokIcon width={16} height={16} /> @{TIKTOK_USER}</strong>
-              <small>Seguir en TikTok</small>
+              <small>{r.follow}</small>
             </span>
             <ArrowIcon width={18} height={18} />
           </a>

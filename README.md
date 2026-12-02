@@ -20,11 +20,14 @@ Mientras el número no esté configurado, el formulario muestra un aviso amarill
 
 ## 2. Personaliza textos, redes y fotos
 
-Todo está en `src/config.js`:
+Los textos de la interfaz están en `src/i18n/translations.js`, en español (por
+defecto), inglés y francés. Edita cada texto en los tres idiomas.
 
-- `PROFILE`: nombre, título, biografía y rutas de las fotos.
+El resto está en `src/config.js`:
+
+- `PROFILE`: nombre, marca y rutas de las fotos.
 - `SOCIALS`: tus redes (TikTok, Instagram, YouTube, GitHub, Workana, Linktree).
-- `SKILLS` y `SERVICES`: tecnologías y servicios que ofreces.
+- `SKILLS`: tecnologías. Los servicios se editan en las traducciones.
 
 Las fotos están en `public/img/`:
 
@@ -34,6 +37,14 @@ Las fotos están en `public/img/`:
 
 Para cambiarlas, reemplaza los archivos o apunta `PROFILE.photo`,
 `PROFILE.photoAlt` y `PROFILE.photoCasual` a nuevas imágenes.
+
+## Idioma y tema
+
+- **Idioma**: selector ES / EN / FR en el menú. Español por defecto; la elección
+  se guarda en el navegador (`localStorage`, clave `ingwoody.lang`).
+- **Tema**: oscuro por defecto, con interruptor sol/luna en el menú. Se guarda en
+  `ingwoody.theme`. Los colores del tema oscuro están al final de `src/index.css`
+  bajo `[data-theme="dark"]`.
 
 ## 3. Proyectos y videos
 
@@ -67,7 +78,11 @@ hosting estático.
 
 ```
 src/
-├── config.js              # Datos personales, redes y número de WhatsApp
+├── config.js              # Datos personales, redes, sitios y número de WhatsApp
+├── i18n/
+│   ├── translations.js    # Textos en es / en / fr
+│   └── context.jsx        # Proveedor de idioma y hook useI18n
+├── theme.js               # Tema claro/oscuro (oscuro por defecto)
 ├── whatsapp.js            # Construye y abre el enlace de WhatsApp
 ├── useReveal.js           # Animación de aparición al hacer scroll
 ├── index.css              # Estilos (paleta natural, responsivo)

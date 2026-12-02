@@ -1,29 +1,28 @@
-import { SERVICES } from "../config";
+import { useI18n } from "../i18n/context";
 import { SERVICE_ICONS, ArrowIcon } from "./Icons";
 
 export default function Services() {
+  const { t } = useI18n();
+  const s = t.services;
   return (
     <section id="servicios" className="section services">
       <div className="container">
         <div className="section__head reveal">
-          <span className="eyebrow">Servicios</span>
-          <h2 className="section__title">¿En qué puedo ayudarte?</h2>
-          <p className="section__text">
-            Desde la idea hasta el lanzamiento. Trabajo contigo de forma clara y directa para que
-            tu producto salga bien y a tiempo.
-          </p>
+          <span className="eyebrow">{s.eyebrow}</span>
+          <h2 className="section__title">{s.title}</h2>
+          <p className="section__text">{s.text}</p>
         </div>
 
         <div className="services__grid">
-          {SERVICES.map((s, i) => {
-            const Icon = SERVICE_ICONS[s.icon];
+          {s.items.map((it, i) => {
+            const Icon = SERVICE_ICONS[it.icon];
             return (
-              <article key={s.title} className="service reveal" style={{ "--i": i }}>
+              <article key={it.icon} className="service reveal" style={{ "--i": i }}>
                 <div className="service__icon"><Icon /></div>
-                <h3>{s.title}</h3>
-                <p>{s.desc}</p>
+                <h3>{it.title}</h3>
+                <p>{it.desc}</p>
                 <a href="#contacto" className="service__link" data-tab="software">
-                  Cotizar <ArrowIcon width={16} height={16} />
+                  {s.quote} <ArrowIcon width={16} height={16} />
                 </a>
               </article>
             );

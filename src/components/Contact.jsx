@@ -1,32 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { PROFILE } from "../config";
 import { openWhatsApp, buildWhatsAppUrl, numberIsConfigured } from "../whatsapp";
+import { useI18n } from "../i18n/context";
 import { WhatsAppIcon, CalendarIcon, CodeIcon, CheckIcon } from "./Icons";
-
-const MEETING_TYPES = [
-  "Asesoría técnica",
-  "Reunión para conocer mi proyecto",
-  "Mentoría / clases de programación",
-  "Colaboración de contenido",
-  "Otro",
-];
-
-const PROJECT_TYPES = [
-  "Aplicación web",
-  "App móvil (Android / iOS)",
-  "Software de escritorio",
-  "Sistema a la medida (web + móvil)",
-  "Mantenimiento o mejora de un sistema existente",
-  "Otro",
-];
-
-const BUDGETS = [
-  "Aún no lo tengo definido",
-  "Menos de $500",
-  "$500 – $1,500",
-  "$1,500 – $5,000",
-  "Más de $5,000",
-];
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
@@ -40,151 +16,137 @@ function Field({ label, children, hint }) {
   );
 }
 
+function Preview({ message, label }) {
+  return (
+    <details className="preview">
+      <summary>{label}</summary>
+      <pre>{message}</pre>
+    </details>
+  );
+}
+
 function BookingForm() {
-  const [f, setF] = useState({
-    name: "", type: MEETING_TYPES[0], date: "", time: "", message: "",
-  });
+  const { t, lang } = useI18n();
+  const c = t.contact;
+  const [f, setF] = useState({ name: "", type: 0, date: "", time: "", message: "" });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   const message = useMemo(() => {
-    const fecha = f.date ? new Date(f.date + "T12:00:00").toLocaleDateString("es", {
-      weekday: "long", day: "numeric", month: "long", year: "numeric",
-    }) : "(por definir)";
+    const fecha = f.date
+      ? new Date(f.date + "T12:00:00").toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+      : c.msg.tbd;
     return [
-      `¡Hola Woody! 👋 Quiero agendar contigo.`,
+      c.msg.bookHello,
       ``,
-      `👤 Nombre: ${f.name || "—"}`,
-      `📌 Motivo: ${f.type}`,
-      `📅 Fecha preferida: ${fecha}`,
-      `⏰ Hora preferida: ${f.time || "(por definir)"}`,
+      `👤 ${c.msg.name}: ${f.name || "—"}`,
+      `📌 ${c.msg.reason}: ${c.reasons[f.type]}`,
+      `📅 ${c.msg.date}: ${fecha}`,
+      `⏰ ${c.msg.time}: ${f.time || c.msg.tbd}`,
       ``,
-      `💬 Mensaje:`,
+      `💬 ${c.msg.message}:`,
       f.message || "—",
     ].join("\n");
-  }, [f]);
+  }, [f, c, lang]);
 
   const valid = f.name.trim().length > 1 && f.message.trim().length > 3;
-
-  const submit = (e) => {
-    e.preventDefault();
-    if (!valid) return;
-    openWhatsApp(message);
-  };
+  const submit = (e) => { e.preventDefault(); if (valid) openWhatsApp(message); };
 
   return (
     <form className="form" onSubmit={submit}>
       <div className="form__row">
-        <Field label="Tu nombre">
-          <input required minLength={2} value={f.name} onChange={set("name")} placeholder="¿Cómo te llamas?" />
+        <Field label={c.name}>
+          <input required minLength={2} value={f.name} onChange={set("name")} placeholder={c.namePh} />
         </Field>
-        <Field label="Motivo de la reunión">
-          <select value={f.type} onChange={set("type")}>
-            {MEETING_TYPES.map((t) => <option key={t}>{t}</option>)}
+        <Field label={c.reason}>
+          <select value={f.type} onChange={(e) => setF({ ...f, type: Number(e.target.value) })}>
+            {c.reasons.map((r, i) => <option key={r} value={i}>{r}</option>)}
           </select>
         </Field>
       </div>
       <div className="form__row">
-        <Field label="Fecha preferida" hint="Opcional, la confirmamos por WhatsApp">
+        <Field label={c.date} hint={c.dateHint}>
           <input type="date" min={todayISO()} value={f.date} onChange={set("date")} />
         </Field>
-        <Field label="Hora preferida">
+        <Field label={c.time}>
           <input type="time" value={f.time} onChange={set("time")} />
         </Field>
       </div>
-      <Field label="Cuéntame brevemente de qué quieres hablar">
-        <textarea
-          required minLength={4} rows={4} value={f.message} onChange={set("message")}
-          placeholder="Ej. Tengo una idea para una app y me gustaría saber cuánto tomaría desarrollarla…"
-        />
+      <Field label={c.topic}>
+        <textarea required minLength={4} rows={4} value={f.message} onChange={set("message")} placeholder={c.topicPh} />
       </Field>
 
-      <Preview message={message} />
+      <Preview message={message} label={c.preview} />
 
       <button type="submit" className="btn btn--primary btn--lg" disabled={!valid}>
-        <WhatsAppIcon width={20} height={20} /> Enviar y abrir WhatsApp
+        <WhatsAppIcon width={20} height={20} /> {c.sendBook}
       </button>
     </form>
   );
 }
 
 function SoftwareForm() {
-  const [f, setF] = useState({
-    name: "", company: "", type: PROJECT_TYPES[0], budget: BUDGETS[0], deadline: "", description: "",
-  });
+  const { t } = useI18n();
+  const c = t.contact;
+  const [f, setF] = useState({ name: "", company: "", type: 0, budget: 0, deadline: "", description: "" });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   const message = useMemo(() => [
-    `¡Hola Woody! 🚀 Me interesa desarrollar un software contigo.`,
+    c.msg.softHello,
     ``,
-    `👤 Nombre: ${f.name || "—"}`,
-    `🏢 Empresa / proyecto: ${f.company || "—"}`,
-    `🧩 Tipo de software: ${f.type}`,
-    `💰 Presupuesto estimado: ${f.budget}`,
-    `🗓️ Fecha deseada de entrega: ${f.deadline || "(flexible)"}`,
+    `👤 ${c.msg.name}: ${f.name || "—"}`,
+    `🏢 ${c.msg.company}: ${f.company || "—"}`,
+    `🧩 ${c.msg.type}: ${c.types[f.type]}`,
+    `💰 ${c.msg.budget}: ${c.budgets[f.budget]}`,
+    `🗓️ ${c.msg.deadline}: ${f.deadline || c.msg.flexible}`,
     ``,
-    `📝 Descripción del proyecto:`,
+    `📝 ${c.msg.description}:`,
     f.description || "—",
-  ].join("\n"), [f]);
+  ].join("\n"), [f, c]);
 
   const valid = f.name.trim().length > 1 && f.description.trim().length > 9;
-
-  const submit = (e) => {
-    e.preventDefault();
-    if (!valid) return;
-    openWhatsApp(message);
-  };
+  const submit = (e) => { e.preventDefault(); if (valid) openWhatsApp(message); };
 
   return (
     <form className="form" onSubmit={submit}>
       <div className="form__row">
-        <Field label="Tu nombre">
-          <input required minLength={2} value={f.name} onChange={set("name")} placeholder="¿Cómo te llamas?" />
+        <Field label={c.name}>
+          <input required minLength={2} value={f.name} onChange={set("name")} placeholder={c.namePh} />
         </Field>
-        <Field label="Empresa o nombre del proyecto" hint="Opcional">
-          <input value={f.company} onChange={set("company")} placeholder="Ej. Mi tienda, Clínica X…" />
+        <Field label={c.company} hint={c.optional}>
+          <input value={f.company} onChange={set("company")} placeholder={c.companyPh} />
         </Field>
       </div>
       <div className="form__row">
-        <Field label="¿Qué tipo de software necesitas?">
-          <select value={f.type} onChange={set("type")}>
-            {PROJECT_TYPES.map((t) => <option key={t}>{t}</option>)}
+        <Field label={c.type}>
+          <select value={f.type} onChange={(e) => setF({ ...f, type: Number(e.target.value) })}>
+            {c.types.map((x, i) => <option key={x} value={i}>{x}</option>)}
           </select>
         </Field>
-        <Field label="Presupuesto estimado">
-          <select value={f.budget} onChange={set("budget")}>
-            {BUDGETS.map((t) => <option key={t}>{t}</option>)}
+        <Field label={c.budget}>
+          <select value={f.budget} onChange={(e) => setF({ ...f, budget: Number(e.target.value) })}>
+            {c.budgets.map((x, i) => <option key={x} value={i}>{x}</option>)}
           </select>
         </Field>
       </div>
-      <Field label="¿Para cuándo lo necesitas?" hint="Opcional">
-        <input value={f.deadline} onChange={set("deadline")} placeholder="Ej. en 2 meses, antes de marzo, flexible…" />
+      <Field label={c.deadline} hint={c.optional}>
+        <input value={f.deadline} onChange={set("deadline")} placeholder={c.deadlinePh} />
       </Field>
-      <Field label="Describe tu idea">
-        <textarea
-          required minLength={10} rows={5} value={f.description} onChange={set("description")}
-          placeholder="¿Qué problema resuelve? ¿Quiénes lo usarán? ¿Qué funciones principales imaginas?"
-        />
+      <Field label={c.describe}>
+        <textarea required minLength={10} rows={5} value={f.description} onChange={set("description")} placeholder={c.describePh} />
       </Field>
 
-      <Preview message={message} />
+      <Preview message={message} label={c.preview} />
 
       <button type="submit" className="btn btn--primary btn--lg" disabled={!valid}>
-        <WhatsAppIcon width={20} height={20} /> Enviar propuesta por WhatsApp
+        <WhatsAppIcon width={20} height={20} /> {c.sendSoft}
       </button>
     </form>
   );
 }
 
-function Preview({ message }) {
-  return (
-    <details className="preview">
-      <summary>Ver el mensaje que se enviará</summary>
-      <pre>{message}</pre>
-    </details>
-  );
-}
-
 export default function Contact() {
+  const { t } = useI18n();
+  const c = t.contact;
   const [tab, setTab] = useState("agendar");
 
   // Cualquier enlace con data-tab="software" cambia la pestaña activa.
@@ -204,29 +166,19 @@ export default function Contact() {
       <div className="container">
         <div className="contact__layout">
           <aside className="contact__aside reveal">
-            <span className="eyebrow eyebrow--light">Contacto</span>
-            <h2 className="section__title">Hablemos por <em>WhatsApp</em>.</h2>
-            <p>
-              Completa el formulario y, al enviarlo, se abrirá WhatsApp con tu mensaje listo
-              para mandármelo. Te respondo personalmente.
-            </p>
+            <span className="eyebrow eyebrow--light">{c.eyebrow}</span>
+            <h2 className="section__title">{c.title} <em>{c.titleEm}</em>.</h2>
+            <p>{c.text}</p>
 
             <ul className="perks">
-              <li><CheckIcon width={18} height={18} /> Respuesta rápida y directa</li>
-              <li><CheckIcon width={18} height={18} /> Sin compromiso</li>
-              <li><CheckIcon width={18} height={18} /> Primera asesoría orientativa gratis</li>
+              {c.perks.map((p) => <li key={p}><CheckIcon width={18} height={18} /> {p}</li>)}
             </ul>
 
-            <a
-              className="contact__direct"
-              href={buildWhatsAppUrl(`¡Hola Woody! Vi tu página y quiero hablar contigo.`)}
-              target="_blank"
-              rel="noreferrer"
-            >
+            <a className="contact__direct" href={buildWhatsAppUrl(c.directMsg)} target="_blank" rel="noreferrer">
               <WhatsAppIcon width={22} height={22} />
               <span>
-                <strong>¿Prefieres escribir directo?</strong>
-                <small>Abrir chat de WhatsApp</small>
+                <strong>{c.directTitle}</strong>
+                <small>{c.directSub}</small>
               </span>
             </a>
 
@@ -234,7 +186,7 @@ export default function Contact() {
               <img src={PROFILE.photo} alt="" />
               <div>
                 <strong>{PROFILE.name}</strong>
-                <span>{PROFILE.title}</span>
+                <span>{t.hero.title}</span>
               </div>
             </div>
           </aside>
@@ -242,39 +194,30 @@ export default function Contact() {
           <div className="contact__panel reveal reveal--delay">
             {!configured && (
               <div className="alert" role="status">
-                <strong>Falta tu número.</strong> Edita <code>WHATSAPP_NUMBER</code> en{" "}
-                <code>src/config.js</code> para que los mensajes lleguen a tu WhatsApp.
+                <strong>{c.alertTitle}</strong> {c.alertText}
               </div>
             )}
 
-            <div className="tabs" role="tablist" aria-label="Tipo de contacto">
-              <button
-                role="tab" aria-selected={tab === "agendar"}
-                className={`tab ${tab === "agendar" ? "is-active" : ""}`}
-                onClick={() => setTab("agendar")}
-              >
-                <CalendarIcon width={18} height={18} /> Agendar una reunión
+            <div className="tabs" role="tablist" aria-label={c.eyebrow}>
+              <button role="tab" aria-selected={tab === "agendar"} className={`tab ${tab === "agendar" ? "is-active" : ""}`} onClick={() => setTab("agendar")}>
+                <CalendarIcon width={18} height={18} /> {c.tabBook}
               </button>
-              <button
-                role="tab" aria-selected={tab === "software"}
-                className={`tab ${tab === "software" ? "is-active" : ""}`}
-                onClick={() => setTab("software")}
-              >
-                <CodeIcon width={18} height={18} /> Desarrollar un software
+              <button role="tab" aria-selected={tab === "software"} className={`tab ${tab === "software" ? "is-active" : ""}`} onClick={() => setTab("software")}>
+                <CodeIcon width={18} height={18} /> {c.tabSoftware}
               </button>
             </div>
 
             <div className="tabs__body" key={tab}>
               {tab === "agendar" ? (
                 <>
-                  <h3 className="panel__title">Reserva un espacio conmigo</h3>
-                  <p className="panel__text">Elige el motivo, la fecha que prefieras y cuéntame de qué quieres hablar.</p>
+                  <h3 className="panel__title">{c.bookTitle}</h3>
+                  <p className="panel__text">{c.bookText}</p>
                   <BookingForm />
                 </>
               ) : (
                 <>
-                  <h3 className="panel__title">Cuéntame tu idea de software</h3>
-                  <p className="panel__text">Con estos datos puedo darte una primera estimación de tiempo y costo.</p>
+                  <h3 className="panel__title">{c.softTitle}</h3>
+                  <p className="panel__text">{c.softText}</p>
                   <SoftwareForm />
                 </>
               )}

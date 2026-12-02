@@ -2,20 +2,23 @@ import Nav from "./components/Nav";
 import Hero from "./components/Hero";
 import About from "./components/About";
 import Services from "./components/Services";
-import Projects from "./components/Projects";
 import Videos from "./components/Videos";
+import Projects from "./components/Projects";
 import TikTokReels from "./components/TikTokReels";
 import Socials from "./components/Socials";
 import Contact from "./components/Contact";
 import Footer from "./components/Footer";
 import FloatingWhatsApp from "./components/FloatingWhatsApp";
 import useReveal from "./useReveal";
+import useTheme from "./theme";
+import { I18nProvider } from "./i18n/context";
 
 export default function App() {
   useReveal();
+  const { theme, toggle } = useTheme();
   return (
-    <>
-      <Nav />
+    <I18nProvider>
+      <Nav theme={theme} onToggleTheme={toggle} />
       <main>
         <Hero />
         <About />
@@ -28,6 +31,6 @@ export default function App() {
       </main>
       <Footer />
       <FloatingWhatsApp />
-    </>
+    </I18nProvider>
   );
 }

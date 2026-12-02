@@ -1,7 +1,9 @@
 import { PROFILE, SOCIALS } from "../config";
+import { useI18n } from "../i18n/context";
 import { SOCIAL_ICONS } from "./Icons";
 
 export default function Footer() {
+  const { t } = useI18n();
   return (
     <footer className="footer">
       <div className="container footer__inner">
@@ -9,7 +11,7 @@ export default function Footer() {
           <img src={PROFILE.photo} alt="" />
           <div>
             <strong>{PROFILE.brand}</strong>
-            <span>{PROFILE.title}</span>
+            <span>{t.hero.title}</span>
           </div>
         </div>
         <div className="footer__socials">
@@ -23,7 +25,7 @@ export default function Footer() {
           })}
         </div>
         <p className="footer__copy">
-          © {new Date().getFullYear()} {PROFILE.name}. Hecho con React y mucho café ☕
+          © {new Date().getFullYear()} {PROFILE.name}. {t.footer.made}
         </p>
       </div>
     </footer>

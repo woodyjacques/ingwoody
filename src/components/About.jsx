@@ -1,32 +1,29 @@
 import { PROFILE, SKILLS } from "../config";
-
-const stats = [
-  { n: "+5", l: "años programando" },
-  { n: "3", l: "plataformas: web, móvil y escritorio" },
-  { n: "100%", l: "compromiso con cada proyecto" },
-];
+import { useI18n } from "../i18n/context";
 
 export default function About() {
+  const { t } = useI18n();
+  const a = t.about;
   return (
     <section id="sobre-mi" className="section about">
       <div className="container about__grid">
         <div className="about__photo reveal">
-          <img className="about__main" src={PROFILE.photoCasual} alt={`${PROFILE.name} en un evento de emprendimiento`} loading="lazy" />
+          <img className="about__main" src={PROFILE.photoCasual} alt={a.photoAlt} loading="lazy" />
           <div className="about__card">
-            <span className="about__card-label">Ing. en Sistemas</span>
+            <span className="about__card-label">{a.cardLabel}</span>
             <strong>{PROFILE.name}</strong>
           </div>
         </div>
 
         <div className="about__content reveal reveal--delay">
-          <span className="eyebrow">Sobre mí</span>
+          <span className="eyebrow">{a.eyebrow}</span>
           <h2 className="section__title">
-            Tecnología con un enfoque <em>humano y cercano</em>.
+            {a.title} <em>{a.titleEm}</em>.
           </h2>
-          <p className="section__text">{PROFILE.bio}</p>
+          <p className="section__text">{a.bio}</p>
 
           <ul className="stats">
-            {stats.map((s) => (
+            {a.stats.map((s) => (
               <li key={s.l}>
                 <strong>{s.n}</strong>
                 <span>{s.l}</span>
