@@ -11,11 +11,7 @@ export default function About() {
     <section id="sobre-mi" className="section about">
       <div className="container about__grid">
         <div className="about__photo reveal">
-          <img className="about__main" src={PROFILE.photoAlt} alt={`${PROFILE.name} sentado en un banco de estudio`} loading="lazy" />
-          <figure className="about__secondary">
-            <img src={PROFILE.photoCasual} alt={`${PROFILE.name} en un evento de emprendimiento`} loading="lazy" />
-            <figcaption>En comunidad y eventos tech</figcaption>
-          </figure>
+          <img className="about__main" src={PROFILE.photoCasual} alt={`${PROFILE.name} en un evento de emprendimiento`} loading="lazy" />
           <div className="about__card">
             <span className="about__card-label">Ing. en Sistemas</span>
             <strong>{PROFILE.name}</strong>
