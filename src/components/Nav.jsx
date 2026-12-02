@@ -76,6 +76,10 @@ export default function Nav({ theme, onToggleTheme }) {
 
         <div className="nav__desktop-controls">{controls}</div>
 
+        <a href="#contacto" className="nav__cta-mobile" aria-label={t.nav.book} title={t.nav.book} onClick={() => setOpen(false)}>
+          <WhatsAppIcon width={20} height={20} />
+        </a>
+
         <button
           className={`nav__toggle ${open ? "is-open" : ""}`}
           aria-label={open ? t.nav.closeMenu : t.nav.openMenu}
