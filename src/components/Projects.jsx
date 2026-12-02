@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { GITHUB_USER, GITHUB_PROFILE_URL, PORTFOLIO_URL, FALLBACK_REPOS, DEPLOYED_SITES } from "../config";
-import { GitHubIcon, ArrowIcon, LinkIcon } from "./Icons";
+import { GITHUB_USER, GITHUB_PROFILE_URL, FALLBACK_REPOS, DEPLOYED_SITES } from "../config";
+import { GitHubIcon, ArrowIcon } from "./Icons";
 import AutoSlider from "./AutoSlider";
 
 const LANG_COLORS = {
@@ -79,9 +79,6 @@ export default function Projects() {
             </p>
           </div>
           <div className="section__actions">
-            <a href={PORTFOLIO_URL} target="_blank" rel="noreferrer" className="btn btn--ghost">
-              <LinkIcon width={18} height={18} /> Portafolio
-            </a>
             <a href={GITHUB_PROFILE_URL} target="_blank" rel="noreferrer" className="btn btn--ghost">
               <GitHubIcon width={18} height={18} /> GitHub
             </a>

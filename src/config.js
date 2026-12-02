@@ -97,7 +97,6 @@ export const SERVICES = [
 // ───────────────────────────────────────────────────────────────
 export const GITHUB_USER = "woodyjacques";
 export const GITHUB_PROFILE_URL = "https://github.com/woodyjacques";
-export const PORTFOLIO_URL = "https://Woodyjacques.netlify.app";
 
 export const FALLBACK_REPOS = [
   { name: "GymDesk-desktop", description: "Sistema de escritorio para la gestión de gimnasios.", language: "HTML", html_url: "https://github.com/woodyjacques/GymDesk-desktop", stargazers_count: 0, updated_at: "2026-09-15" },
