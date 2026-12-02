@@ -511,7 +511,10 @@ ul { margin: 0; padding: 0; list-style: none; }
   color-scheme: dark;
 }
 [data-theme="dark"] .nav--scrolled { background: rgba(15, 20, 18, 0.82); }
-[data-theme="dark"] .nav__links { }
+@media (max-width: 860px) {
+  [data-theme="dark"] .nav__links { background: rgba(15, 20, 18, 0.98); border-bottom-color: var(--line); }
+  [data-theme="dark"] .nav__links a:not(.btn) { border-bottom-color: var(--line); color: var(--ink-2); }
+}
 [data-theme="dark"] .btn--primary { background: var(--forest); color: #0f1412; }
 [data-theme="dark"] .btn--primary:hover { background: var(--forest-2); }
 [data-theme="dark"] .btn--ghost:hover { background: var(--surface); border-color: var(--ink-2); }
