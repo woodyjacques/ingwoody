@@ -143,3 +143,26 @@ export const TIKTOK_VIDEOS = [
   { id: "7712153516701207826" },
   { id: "7711802975517216007" },
 ];
+
+// ───────────────────────────────────────────────────────────────
+//  SITIOS EN PRODUCCIÓN (Netlify). La imagen es una captura
+//  guardada en public/projects/<nombre>.jpg. Al hacer clic se
+//  abre la URL del sitio.
+// ───────────────────────────────────────────────────────────────
+export const DEPLOYED_SITES = [
+  { name: "Workiflex", url: "https://workiflex.netlify.app/", image: "/projects/workiflex.jpg", tag: "Marketplace", desc: "Plataforma para encontrar técnicos del hogar: refrigeración, plomería, electricidad y más." },
+  { name: "Globalnecxum", url: "https://globalnecxum.netlify.app/", image: "/projects/globalnecxum.jpg", tag: "Sistema de gestión", desc: "Control de procesos de importación: contenedores, costos, pagos y reportes en un solo lugar." },
+  { name: "Bankok", url: "https://bankok.netlify.app/", image: "/projects/bankok.jpg", tag: "Fintech", desc: "Plataforma de préstamos en línea con solicitud rápida y seguimiento del crédito." },
+  { name: "Photo Sport", url: "https://photosport.netlify.app/", image: "/projects/photosport.jpg", tag: "Fotografía", desc: "Galerías de eventos deportivos con búsqueda de fotos por número de corredor y reconocimiento facial." },
+  { name: "Artista", url: "https://artista-frontend.netlify.app/", image: "/projects/artista-frontend.jpg", tag: "Plataforma social", desc: "Apoyo al talento artístico de Ecuador: campañas, eventos, club de artistas y donaciones." },
+  { name: "StarkBook", url: "https://starkbook.netlify.app/", image: "/projects/starkbook.jpg", tag: "Catálogo", desc: "Biblioteca de libros gratis con búsqueda por categoría. Tiene versión web y de escritorio." },
+  { name: "Like Technology", url: "https://liketechnology.netlify.app/", image: "/projects/liketechnology.jpg", tag: "E-commerce", desc: "Tienda de tecnología y electrodomésticos en Barahona con catálogo, ofertas y registro de clientes." },
+  { name: "Timely", url: "https://timelyweb.netlify.app/", image: "/projects/timelyweb.jpg", tag: "Reservas", desc: "Conecta estilistas y clientes para reservar servicios de belleza y gestionar salones." },
+  { name: "aMovie", url: "https://amovieweb.netlify.app/", image: "/projects/amovieweb.jpg", tag: "Streaming", desc: "Plataforma de entretenimiento para ver películas y series con inicio de sesión con Google." },
+  { name: "Electrosmart", url: "https://electrosmart.netlify.app/", image: "/projects/electrosmart.jpg", tag: "IoT", desc: "Monitoreo en tiempo real del consumo eléctrico del hogar para optimizar gastos." },
+  { name: "NivelUp", url: "https://nivelup.netlify.app/", image: "/projects/nivelup.jpg", tag: "Educación", desc: "Plataforma educativa con recursos interactivos para reforzar conocimientos." },
+  { name: "Respectful Shoes", url: "https://respectfulshoes.netlify.app/", image: "/projects/respectfulshoes.jpg", tag: "E-commerce", desc: "Tienda en línea de calzado respetuoso que cuida el desarrollo natural del pie." },
+  { name: "Registro Vehicular", url: "https://registro-vehicular.netlify.app/", image: "/projects/registro-vehicular.jpg", tag: "Sistema interno", desc: "Revisión y registro de vehículos por número de placa para control institucional." },
+  { name: "McHabbo", url: "https://mchabbo.netlify.app/", image: "/projects/mchabbo.jpg", tag: "Comunidad", desc: "Hotel virtual estilo Habbo con registro de usuarios, rangos, horarios y novedades." },
+  { name: "Legoft", url: "https://legoft.netlify.app/", image: "/projects/legoft.jpg", tag: "Landing", desc: "Página de servicios backend para potenciar el motor de tus aplicaciones." },
+];

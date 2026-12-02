@@ -37,7 +37,9 @@ Para cambiarlas, reemplaza los archivos o apunta `PROFILE.photo`,
 
 ## 3. Proyectos y videos
 
-- **Proyectos**: se cargan en vivo desde la API pública de GitHub
+- **Sitios en producción**: `DEPLOYED_SITES` en `src/config.js` (nombre, URL,
+  descripción y captura en `public/projects/`). Al hacer clic se abre el sitio.
+- **Repos de GitHub**: se cargan en vivo desde la API pública de GitHub
   (`GITHUB_USER` en `src/config.js`) y se muestran en un slider automático.
   Si la API falla, se muestra `FALLBACK_REPOS`. Los repos sin descripción en GitHub muestran un texto
   genérico: agrega la descripción en GitHub y aparecerá sola.
@@ -74,7 +76,7 @@ src/
     ├── Hero.jsx           # Portada con foto y llamadas a la acción
     ├── About.jsx          # Sobre mí, estadísticas y tecnologías
     ├── Services.jsx       # Servicios de desarrollo
-    ├── Projects.jsx       # Repos públicos de GitHub (API en vivo)
+    ├── Projects.jsx       # Sitios en producción (Netlify) + repos de GitHub en vivo
     ├── Videos.jsx         # Sección Videos (YouTube)
     ├── TikTokReels.jsx    # Sección Reels: slider de TikToks
     ├── AutoSlider.jsx     # Slider automático infinito reutilizable
