@@ -35,6 +35,12 @@ export const SOCIALS = [
     url: "https://www.youtube.com/@IngWoody",
   },
   {
+    id: "facebook",
+    label: "Facebook",
+    handle: "Woody Jacques",
+    url: "https://www.facebook.com/woody.jacques.10",
+  },
+  {
     id: "github",
     label: "GitHub",
     handle: "woodyjacques",

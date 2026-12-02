@@ -69,7 +69,7 @@ const es = {
     text: "Comparto contenido de programación, proyectos y mi día a día como desarrollador.",
     desc: {
       tiktok: "Tips y contenido de programación", instagram: "Día a día y proyectos",
-      youtube: "Tutoriales y desarrollo en video", github: "Código abierto y repositorios",
+      youtube: "Tutoriales y desarrollo en video", facebook: "Noticias y comunidad", github: "Código abierto y repositorios",
       workana: "Perfil freelance y proyectos", linktree: "Todos mis enlaces",
     },
   },
@@ -169,7 +169,7 @@ const en = {
     text: "I share programming content, projects and my day-to-day as a developer.",
     desc: {
       tiktok: "Programming tips and content", instagram: "Daily life and projects",
-      youtube: "Tutorials and development on video", github: "Open source and repositories",
+      youtube: "Tutorials and development on video", facebook: "News and community", github: "Open source and repositories",
       workana: "Freelance profile and projects", linktree: "All my links",
     },
   },
@@ -269,7 +269,7 @@ const fr = {
     text: "Je partage du contenu de programmation, mes projets et mon quotidien de développeur.",
     desc: {
       tiktok: "Astuces et contenu de programmation", instagram: "Quotidien et projets",
-      youtube: "Tutoriels et développement en vidéo", github: "Open source et dépôts",
+      youtube: "Tutoriels et développement en vidéo", facebook: "Actualités et communauté", github: "Open source et dépôts",
       workana: "Profil freelance et projets", linktree: "Tous mes liens",
     },
   },

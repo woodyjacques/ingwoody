@@ -176,15 +176,15 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 /* ───────────── Socials ───────────── */
 .socials { background: var(--surface); }
-.socials__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.1rem; }
+.socials__grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
 .social {
   --c: var(--forest);
   display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem;
-  background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem 1.3rem;
+  background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.1rem 1.1rem;
   transition: transform 0.2s, box-shadow 0.2s, background 0.2s, border-color 0.2s;
 }
 .social:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); background: #fff; border-color: transparent; }
-.social__icon { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; color: #fff; background: var(--c); box-shadow: 0 8px 20px -8px var(--c); }
+.social__icon { width: 50px; height: 50px; border-radius: 16px; display: grid; place-items: center; color: #fff; background: var(--c); box-shadow: 0 8px 20px -8px var(--c); }
 .social__body { display: flex; flex-direction: column; min-width: 0; }
 .social__body strong { font-size: 1.05rem; }
 .social__handle { font-size: 0.85rem; color: var(--forest); font-weight: 700; }
@@ -194,6 +194,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .social--tiktok { --c: #111; }
 .social--instagram { --c: #c13584; }
 .social--youtube { --c: #d93025; }
+.social--facebook { --c: #1877f2; }
 .social--github { --c: #24292f; }
 .social--workana { --c: #2a7a60; }
 .social--linktree { --c: #3c8a5a; }

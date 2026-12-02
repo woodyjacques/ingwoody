@@ -5,7 +5,7 @@ import { SOCIAL_ICONS, WhatsAppIcon, ArrowIcon } from "./Icons";
 export default function Hero() {
   const { t } = useI18n();
   const h = t.hero;
-  const quick = SOCIALS.filter((s) => ["tiktok", "instagram", "youtube", "github"].includes(s.id));
+  const quick = SOCIALS.filter((s) => ["tiktok", "instagram", "youtube", "facebook", "github"].includes(s.id));
 
   return (
     <section id="inicio" className="hero">
