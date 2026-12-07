@@ -5,7 +5,8 @@ import AutoSlider from "./AutoSlider";
 import { useI18n } from "../i18n/context";
 
 /**
- * Un reel de TikTok con el reproductor oficial por video.
+ * Un reel de TikTok con el reproductor oficial por video (Player v1, el formato
+ * actual que devuelve la API oEmbed de TikTok; el antiguo embed/v2 ya no carga).
  * El iframe se monta solo cuando la tarjeta se acerca a la pantalla,
  * para no cargar todos los reproductores de golpe.
  */
@@ -30,9 +31,9 @@ function TikTokCard({ id, title }) {
       <div className="tt__frame">
         {ready && (
           <iframe
-            src={`https://www.tiktok.com/embed/v2/${id}?lang=es-ES`}
+            src={`https://www.tiktok.com/player/v1/${id}?description=1&music_info=0&controls=1&rel=0&native_context_menu=0&loop=1`}
             title={title || t.reels.video}
-            allow="encrypted-media; fullscreen; picture-in-picture"
+            allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write"
             allowFullScreen
             loading="lazy"
             scrolling="no"
