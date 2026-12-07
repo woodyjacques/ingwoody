@@ -1,0 +1,122 @@
+import { createBrowserRouter, Navigate, Outlet, ScrollRestoration } from 'react-router-dom';
+import { PublicLayout } from '../layouts/PublicLayout';
+import { ProtectedRoute } from '../guards/ProtectedRoute';
+import { ErrorPage } from '../pages/public/ErrorPage';
+import { Landing } from '../pages/public/Landing';
+import { Login } from '../pages/public/Login';
+import { RegisterChoice, RegisterJunior, RegisterCompany } from '../pages/public/Register';
+import { VerifyEmail } from '../pages/public/VerifyEmail';
+import { ForgotPassword, ResetPassword } from '../pages/public/Password';
+import { PublicProfile } from '../pages/public/PublicProfile';
+import { ContactRespond } from '../pages/public/ContactRespond';
+import { Terms, Privacy } from '../pages/public/Legal';
+import { JuniorLayout } from '../pages/junior/JuniorLayout';
+import { JuniorHome } from '../pages/junior/JuniorHome';
+import { JuniorProfilePage } from '../pages/junior/JuniorProfile';
+import { JuniorExam } from '../pages/junior/JuniorExam';
+import { JuniorContacts } from '../pages/junior/JuniorContacts';
+import { AccountPage } from '../pages/Account';
+import { CompanyLayout } from '../pages/empresa/CompanyLayout';
+import { CompanyHome } from '../pages/empresa/CompanyHome';
+import { CompanySearch } from '../pages/empresa/CompanySearch';
+import { CompanyCredits } from '../pages/empresa/CompanyCredits';
+import { CompanyContacts } from '../pages/empresa/CompanyContacts';
+import { CompanySaved } from '../pages/empresa/CompanySaved';
+import { AdminLayout } from '../pages/admin/AdminLayout';
+import { AdminHome } from '../pages/admin/AdminHome';
+import { AdminJuniors, AdminJuniorDetail } from '../pages/admin/AdminJuniors';
+import { AdminCompanies } from '../pages/admin/AdminCompanies';
+import { AdminExams, AdminExamDetail } from '../pages/admin/AdminExams';
+import { AdminOrders } from '../pages/admin/AdminOrders';
+import { AdminContacts } from '../pages/admin/AdminContacts';
+import { AdminSettings } from '../pages/admin/AdminSettings';
+
+function Root() {
+  return (
+    <>
+      <ScrollRestoration />
+      <Outlet />
+    </>
+  );
+}
+
+export const router = createBrowserRouter([
+  {
+    element: <Root />,
+    errorElement: <ErrorPage />,
+    children: [
+      {
+        element: <PublicLayout />,
+        children: [
+          { path: '/', element: <Landing /> },
+          { path: '/entrar', element: <Login /> },
+          { path: '/registro', element: <RegisterChoice /> },
+          { path: '/registro/junior', element: <RegisterJunior /> },
+          { path: '/registro/empresa', element: <RegisterCompany /> },
+          { path: '/verificar', element: <VerifyEmail /> },
+          { path: '/recuperar', element: <ForgotPassword /> },
+          { path: '/restablecer', element: <ResetPassword /> },
+          { path: '/u/:slug', element: <PublicProfile /> },
+          { path: '/contactos/:token', element: <ContactRespond /> },
+          { path: '/terminos', element: <Terms /> },
+          { path: '/privacidad', element: <Privacy /> },
+        ],
+      },
+      {
+        element: <ProtectedRoute roles={['junior']} />,
+        children: [
+          {
+            path: '/junior',
+            element: <JuniorLayout />,
+            children: [
+              { index: true, element: <JuniorHome /> },
+              { path: 'perfil', element: <JuniorProfilePage /> },
+              { path: 'examen', element: <JuniorExam /> },
+              { path: 'contactos', element: <JuniorContacts /> },
+              { path: 'cuenta', element: <AccountPage /> },
+            ],
+          },
+        ],
+      },
+      {
+        element: <ProtectedRoute roles={['company']} />,
+        children: [
+          {
+            path: '/empresa',
+            element: <CompanyLayout />,
+            children: [
+              { index: true, element: <CompanyHome /> },
+              { path: 'buscar', element: <CompanySearch /> },
+              { path: 'creditos', element: <CompanyCredits /> },
+              { path: 'contactos', element: <CompanyContacts /> },
+              { path: 'guardados', element: <CompanySaved /> },
+              { path: 'cuenta', element: <AccountPage /> },
+            ],
+          },
+        ],
+      },
+      {
+        element: <ProtectedRoute roles={['admin']} />,
+        children: [
+          {
+            path: '/admin',
+            element: <AdminLayout />,
+            children: [
+              { index: true, element: <AdminHome /> },
+              { path: 'juniors', element: <AdminJuniors /> },
+              { path: 'juniors/:id', element: <AdminJuniorDetail /> },
+              { path: 'empresas', element: <AdminCompanies /> },
+              { path: 'examenes', element: <AdminExams /> },
+              { path: 'examenes/:id', element: <AdminExamDetail /> },
+              { path: 'pedidos', element: <AdminOrders /> },
+              { path: 'contactos', element: <AdminContacts /> },
+              { path: 'configuracion', element: <AdminSettings /> },
+              { path: 'cuenta', element: <AccountPage /> },
+            ],
+          },
+        ],
+      },
+      { path: '*', element: <Navigate to="/" replace /> },
+    ],
+  },
+]);
