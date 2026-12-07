@@ -1,0 +1,66 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Setting } from './entities/setting.entity';
+
+/** Valores por defecto. Todo lo que está aquí puede cambiarse desde el panel admin. */
+export const SETTING_DEFAULTS: Record<string, { label: string; value: string; multiline?: boolean }> = {
+  'site.announcement': { label: 'Aviso en la portada (vacío = ninguno)', value: '' },
+  'email.signature': { label: 'Firma de los correos', value: 'Ing. Woody · Talento' },
+  'email.verification.subject': { label: 'Asunto · verificación de correo', value: 'Confirma tu correo en Talento' },
+  'email.verification.intro': { label: 'Texto · verificación de correo', value: 'Gracias por unirte a Talento. Confirma tu correo para activar tu cuenta.', multiline: true },
+  'email.welcome.subject': { label: 'Asunto · bienvenida', value: '¡Bienvenido a Talento!' },
+  'email.welcome.junior': { label: 'Texto · bienvenida junior', value: 'Tu cuenta está activa. Completa tu perfil, sube tu CV y presenta el examen técnico para que las empresas te encuentren.', multiline: true },
+  'email.welcome.company': { label: 'Texto · bienvenida empresa', value: 'Tu cuenta está activa. Ya puedes buscar desarrolladores junior evaluados y contactarlos con créditos.', multiline: true },
+  'email.contact.subject': { label: 'Asunto · una empresa te contactó', value: '{company} quiere hablar contigo' },
+  'email.contact.intro': { label: 'Texto · una empresa te contactó', value: 'Una empresa vio tu perfil en Talento y quiere contactarte. Este es su mensaje:', multiline: true },
+  'email.reminder.subject': { label: 'Asunto · recordatorio al junior', value: 'Recordatorio: {company} espera tu respuesta' },
+  'email.accepted.subject': { label: 'Asunto · contacto aceptado', value: '¡{name} aceptó tu contacto!' },
+  'email.rejected.subject': { label: 'Asunto · contacto rechazado', value: '{name} no está disponible por ahora' },
+  'email.noresponse.subject': { label: 'Asunto · sin respuesta (crédito devuelto)', value: 'Sin respuesta de {name}: te devolvimos el crédito' },
+  'email.zerocredits.subject': { label: 'Asunto · 0 créditos', value: 'Te quedaste sin créditos: 3 candidatos nuevos para ti' },
+  'email.order.manual.subject': { label: 'Asunto · orden pendiente de pago', value: 'Tu pedido de créditos {reference}: instrucciones de pago' },
+  'email.order.paid.subject': { label: 'Asunto · créditos activados', value: 'Créditos activados: {credits} contactos disponibles' },
+  'email.exam.subject': { label: 'Asunto · resultado del examen', value: 'Tu resultado en Talento: {score}/100' },
+  'contact.autoreply': { label: 'Texto que ve la empresa al enviar un contacto', value: 'Enviamos tu mensaje. Si el junior no responde en 48 horas, te devolvemos el crédito automáticamente.', multiline: true },
+};
+
+@Injectable()
+export class SettingsService {
+  private cache = new Map<string, { value: string; at: number }>();
+  private readonly ttl = 60_000;
+
+  constructor(@InjectRepository(Setting) private readonly repo: Repository<Setting>) {}
+
+  async get(key: string): Promise<string> {
+    const hit = this.cache.get(key);
+    if (hit && Date.now() - hit.at < this.ttl) return hit.value;
+    const row = await this.repo.findOne({ where: { key } });
+    const value = row?.value ?? SETTING_DEFAULTS[key]?.value ?? '';
+    this.cache.set(key, { value, at: Date.now() });
+    return value;
+  }
+
+  /** Reemplaza {variables} en un texto de configuración. */
+  async render(key: string, vars: Record<string, string | number> = {}): Promise<string> {
+    const tpl = await this.get(key);
+    return tpl.replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : `{${k}}`));
+  }
+
+  async set(key: string, value: string): Promise<void> {
+    await this.repo.save({ key, value });
+    this.cache.delete(key);
+  }
+
+  async all(): Promise<Array<{ key: string; label: string; value: string; defaultValue: string; multiline: boolean }>> {
+    const rows = await this.repo.find();
+    const map = new Map(rows.map((r) => [r.key, r.value]));
+    return Object.entries(SETTING_DEFAULTS).map(([key, def]) => ({
+      key,
+      label: def.label,
+      value: map.get(key) ?? def.value,
+      defaultValue: def.value,
+      multiline: Boolean(def.multiline),
+    }));
+  }
+}

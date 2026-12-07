@@ -1,0 +1,233 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { Resend } from 'resend';
+import { layout, Button } from './templates';
+import { SettingsService } from '../settings/settings.service';
+import { URL_FRONTEND } from '../url';
+import { User, UserRole } from '../users/entities/user.entity';
+import { LEVEL_LABEL, JuniorLevel } from '../juniors/entities/junior-profile.entity';
+
+export interface CandidateCard {
+  fullName: string;
+  slug: string;
+  country: string;
+  stack: string[];
+  score: number | null;
+  level: JuniorLevel | null;
+}
+
+/**
+ * Correos transaccionales con Resend. Si no hay RESEND_API_KEY, los correos se registran en el log
+ * (con el enlace) para poder probar el flujo en local sin enviar nada.
+ */
+@Injectable()
+export class EmailService {
+  private readonly logger = new Logger(EmailService.name);
+  private readonly resend: Resend | null;
+  private readonly from: string;
+  private readonly adminCopy: string | null;
+
+  constructor(private readonly settings: SettingsService) {
+    const key = (process.env.RESEND_API_KEY || '').trim();
+    this.resend = key ? new Resend(key) : null;
+    const name = process.env.RESEND_FROM_NAME || 'Talento · Ing. Woody';
+    this.from = `${name} <${process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev'}>`;
+    this.adminCopy = (process.env.ADMIN_NOTIFY_EMAIL || '').trim() || null;
+    if (!this.resend) this.logger.warn('RESEND_API_KEY vacío: los correos solo se escriben en el log');
+  }
+
+  isConfigured(): boolean {
+    return Boolean(this.resend);
+  }
+
+  /** Envío centralizado. Nunca lanza: devuelve ok/false y lo deja en el log. */
+  async send(to: string, subject: string, html: string, opts: { copyAdmin?: boolean } = {}): Promise<boolean> {
+    const links = Array.from(html.matchAll(/href="([^"]+)"/g)).map((m) => m[1]).filter((u) => u.includes('token=') || u.includes('/contactos/'));
+    if (!this.resend) {
+      this.logger.log(`[correo simulado] para: ${to} · asunto: ${subject}${links.length ? `\n  enlaces: ${links.join('\n  ')}` : ''}`);
+      return true;
+    }
+    try {
+      const { error } = await this.resend.emails.send({
+        from: this.from,
+        to,
+        bcc: opts.copyAdmin && this.adminCopy ? [this.adminCopy] : undefined,
+        subject,
+        html,
+      });
+      if (error) {
+        this.logger.error(`Resend rechazó el correo a ${to}: ${error.name} ${error.message}`);
+        return false;
+      }
+      return true;
+    } catch (e: any) {
+      this.logger.error(`Error enviando correo a ${to}: ${e?.message || e}`);
+      return false;
+    }
+  }
+
+  private async base(title: string, paragraphs: string[], extra: Partial<Parameters<typeof layout>[0]> = {}): Promise<string> {
+    return layout({
+      title,
+      paragraphs,
+      frontendUrl: URL_FRONTEND,
+      signature: await this.settings.get('email.signature'),
+      ...extra,
+    });
+  }
+
+  // ───────────── Cuenta ─────────────
+
+  async sendVerification(to: string, name: string, token: string) {
+    const url = `${URL_FRONTEND}/verificar?token=${token}`;
+    const subject = await this.settings.get('email.verification.subject');
+    const html = await this.base(subject, [await this.settings.get('email.verification.intro'), 'El enlace es válido por 48 horas.'], {
+      greeting: `Hola, ${name}:`,
+      buttons: [{ label: 'Confirmar mi correo', url }],
+      footerNote: `Si el botón no funciona, copia este enlace en tu navegador: ${url}`,
+    });
+    return this.send(to, subject, html);
+  }
+
+  async sendWelcome(user: User) {
+    const subject = await this.settings.get('email.welcome.subject');
+    const isJunior = user.role === UserRole.JUNIOR;
+    const text = await this.settings.get(isJunior ? 'email.welcome.junior' : 'email.welcome.company');
+    const html = await this.base(subject, [text], {
+      buttons: [{ label: isJunior ? 'Completar mi perfil' : 'Buscar talento', url: `${URL_FRONTEND}/${isJunior ? 'junior' : 'empresa'}` }],
+    });
+    return this.send(user.email, subject, html);
+  }
+
+  async sendPasswordReset(to: string, name: string, token: string) {
+    const url = `${URL_FRONTEND}/restablecer?token=${token}`;
+    const subject = 'Cambia tu contraseña de Talento';
+    const html = await this.base(subject, ['Recibimos una solicitud para cambiar tu contraseña. El enlace vence en 2 horas.', 'Si no fuiste tú, ignora este correo: tu contraseña no cambia.'], {
+      greeting: `Hola, ${name}:`,
+      buttons: [{ label: 'Cambiar contraseña', url }],
+      footerNote: `Enlace directo: ${url}`,
+    });
+    return this.send(to, subject, html);
+  }
+
+  // ───────────── Examen ─────────────
+
+  async sendExamResult(to: string, name: string, score: number, level: JuniorLevel, feedback: string, slug: string) {
+    const subject = await this.settings.render('email.exam.subject', { score });
+    const html = await this.base(`Tu resultado: ${score}/100 · ${LEVEL_LABEL[level]}`, [
+      'Ya calificamos tu examen técnico verbal. Este es el comentario general:',
+      `<html><em>${feedback.replace(/</g, '&lt;')}</em>`,
+      'Tu perfil público ya muestra tu puntaje y tu nivel. Puedes repetir el examen dentro de 30 días.',
+    ], {
+      greeting: `Hola, ${name}:`,
+      buttons: [
+        { label: 'Ver mi perfil público', url: `${URL_FRONTEND}/u/${slug}` },
+        { label: 'Ver detalle por pregunta', url: `${URL_FRONTEND}/junior/examen`, variant: 'ghost' },
+      ],
+    });
+    return this.send(to, subject, html);
+  }
+
+  // ───────────── Contactos ─────────────
+
+  async sendContactToJunior(to: string, juniorName: string, companyName: string, message: string, token: string) {
+    const subject = await this.settings.render('email.contact.subject', { company: companyName });
+    const base = `${URL_FRONTEND}/contactos/${token}`;
+    const html = await this.base(`${companyName} quiere hablar contigo`, [
+      await this.settings.get('email.contact.intro'),
+      'Si te interesa, compartiremos tu correo con la empresa y el suyo contigo. Si no, nadie recibe tus datos. Tienes 48 horas para responder.',
+    ], {
+      greeting: `Hola, ${juniorName}:`,
+      quote: message,
+      buttons: [
+        { label: 'Me interesa', url: `${base}?r=aceptar` },
+        { label: 'No, gracias', url: `${base}?r=rechazar`, variant: 'ghost' },
+      ],
+    });
+    return this.send(to, subject, html);
+  }
+
+  async sendContactReminder(to: string, juniorName: string, companyName: string, token: string, hoursLeft: number) {
+    const subject = await this.settings.render('email.reminder.subject', { company: companyName });
+    const base = `${URL_FRONTEND}/contactos/${token}`;
+    const html = await this.base(subject, [
+      `${companyName} te escribió por Talento y todavía no respondiste. Te quedan unas ${hoursLeft} horas antes de que el contacto se cierre.`,
+    ], {
+      greeting: `Hola, ${juniorName}:`,
+      buttons: [
+        { label: 'Me interesa', url: `${base}?r=aceptar` },
+        { label: 'No, gracias', url: `${base}?r=rechazar`, variant: 'ghost' },
+      ],
+    });
+    return this.send(to, subject, html);
+  }
+
+  async sendContactAccepted(companyEmail: string, companyContact: string, juniorEmail: string, juniorName: string, slug: string, message: string) {
+    const subject = await this.settings.render('email.accepted.subject', { name: juniorName });
+    const toCompany = await this.base(subject, [
+      `${juniorName} aceptó tu contacto. Ya puedes escribirle directamente a este correo:`,
+      `<html><strong style="font-size:18px">${juniorEmail}</strong>`,
+      'Te recomendamos responder en las próximas horas mientras la conversación está fresca.',
+    ], { greeting: `Hola, ${companyContact}:`, buttons: [{ label: 'Ver su perfil', url: `${URL_FRONTEND}/u/${slug}`, variant: 'ghost' }] });
+    const toJunior = await this.base(`Compartimos tu correo con ${companyContact}`, [
+      `Aceptaste el contacto. La empresa ya tiene tu correo y tú el suyo:`,
+      `<html><strong style="font-size:18px">${companyEmail}</strong>`,
+      'Este fue su mensaje original:',
+    ], { greeting: `Hola, ${juniorName}:`, quote: message, buttons: [{ label: 'Escribir a la empresa', url: `mailto:${companyEmail}` }] });
+    await Promise.all([this.send(companyEmail, subject, toCompany), this.send(juniorEmail, `Compartimos tu correo con ${companyContact}`, toJunior)]);
+  }
+
+  async sendContactRejected(companyEmail: string, companyContact: string, juniorName: string) {
+    const subject = await this.settings.render('email.rejected.subject', { name: juniorName });
+    const html = await this.base(subject, [
+      `${juniorName} indicó que no está disponible por ahora. El crédito usado no se devuelve en este caso, porque la persona sí respondió.`,
+      'Puedes buscar otros candidatos con el mismo perfil.',
+    ], { greeting: `Hola, ${companyContact}:`, buttons: [{ label: 'Buscar más talento', url: `${URL_FRONTEND}/empresa/buscar` }] });
+    return this.send(companyEmail, subject, html);
+  }
+
+  async sendContactNoResponse(companyEmail: string, companyContact: string, juniorName: string, credits: number) {
+    const subject = await this.settings.render('email.noresponse.subject', { name: juniorName });
+    const html = await this.base(subject, [
+      `${juniorName} no respondió en 48 horas, así que devolvimos el crédito a tu cuenta. Ahora tienes ${credits} crédito${credits === 1 ? '' : 's'}.`,
+    ], { greeting: `Hola, ${companyContact}:`, buttons: [{ label: 'Buscar otro candidato', url: `${URL_FRONTEND}/empresa/buscar` }] });
+    return this.send(companyEmail, subject, html);
+  }
+
+  async sendZeroCredits(companyEmail: string, companyContact: string, candidates: CandidateCard[]) {
+    const subject = await this.settings.get('email.zerocredits.subject');
+    const cards = candidates.map((c) =>
+      `<html><a href="${URL_FRONTEND}/u/${c.slug}" style="color:#1e5a46;font-weight:700;text-decoration:none">${c.fullName}</a> · ${c.country} · ${c.stack.slice(0, 4).join(', ')}${c.score !== null ? ` · <strong>${c.score}/100</strong> ${c.level ? LEVEL_LABEL[c.level] : ''}` : ''}`,
+    );
+    const html = await this.base('Te quedaste sin créditos', [
+      'Usaste tu último crédito de contacto. Estos candidatos nuevos encajan con tu última búsqueda:',
+      ...cards,
+    ], { greeting: `Hola, ${companyContact}:`, buttons: [{ label: 'Comprar créditos', url: `${URL_FRONTEND}/empresa/creditos` }] });
+    return this.send(companyEmail, subject, html);
+  }
+
+  // ───────────── Créditos ─────────────
+
+  async sendOrderManual(companyEmail: string, companyContact: string, reference: string, credits: number, amountUsd: string, instructions: string) {
+    const subject = await this.settings.render('email.order.manual.subject', { reference });
+    const html = await this.base(`Pedido ${reference}: ${credits} crédito${credits === 1 ? '' : 's'} por US$${amountUsd}`, [
+      'Registramos tu pedido. Para activarlo, realiza el pago con estas instrucciones e indica la referencia del pedido:',
+      `<html><strong>Referencia: ${reference}</strong>`,
+      'En cuanto confirmemos el pago, los créditos aparecerán en tu cuenta y te avisaremos por correo.',
+    ], { greeting: `Hola, ${companyContact}:`, quote: instructions });
+    return this.send(companyEmail, subject, html, { copyAdmin: true });
+  }
+
+  async sendOrderPaid(companyEmail: string, companyContact: string, credits: number, balance: number) {
+    const subject = await this.settings.render('email.order.paid.subject', { credits });
+    const html = await this.base('Créditos activados', [
+      `Confirmamos tu pago. Agregamos ${credits} crédito${credits === 1 ? '' : 's'} a tu cuenta; ahora tienes ${balance} en total. Los créditos no vencen.`,
+    ], { greeting: `Hola, ${companyContact}:`, buttons: [{ label: 'Buscar talento', url: `${URL_FRONTEND}/empresa/buscar` }] });
+    return this.send(companyEmail, subject, html);
+  }
+
+  async notifyAdmin(subject: string, lines: string[], buttons: Button[] = []) {
+    if (!this.adminCopy) return false;
+    const html = await this.base(subject, lines, { buttons });
+    return this.send(this.adminCopy, `[Talento admin] ${subject}`, html);
+  }
+}
