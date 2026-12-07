@@ -97,12 +97,12 @@ export class JuniorsService {
     const p = await this.byUserId(userId);
     if (dto.fullName !== undefined) p.fullName = dto.fullName.trim();
     if (dto.country !== undefined) p.country = dto.country.trim();
-    if (dto.city !== undefined) p.city = dto.city.trim() || null;
+    if (dto.city !== undefined) p.city = dto.city?.trim() || null;
     if (dto.stack !== undefined) p.stack = Array.from(new Set(dto.stack));
-    if (dto.stackOther !== undefined) p.stackOther = dto.stackOther.trim() || null;
-    if (dto.githubUrl !== undefined) p.githubUrl = dto.githubUrl.trim() || null;
-    if (dto.linkedinUrl !== undefined) p.linkedinUrl = dto.linkedinUrl.trim() || null;
-    if (dto.bio !== undefined) p.bio = dto.bio.trim() || null;
+    if (dto.stackOther !== undefined) p.stackOther = dto.stackOther?.trim() || null;
+    if (dto.githubUrl !== undefined) p.githubUrl = dto.githubUrl?.trim() || null;
+    if (dto.linkedinUrl !== undefined) p.linkedinUrl = dto.linkedinUrl?.trim() || null;
+    if (dto.bio !== undefined) p.bio = dto.bio?.trim() || null;
     if (dto.speaksSpanish !== undefined) p.speaksSpanish = dto.speaksSpanish;
     if (!p.speaksSpanish) throw new BadRequestException('Talento es una plataforma para desarrolladores que hablan español.');
     await this.repo.save(p);

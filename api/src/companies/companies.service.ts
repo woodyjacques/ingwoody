@@ -47,7 +47,7 @@ export class CompaniesService {
     const c = await this.byUserId(userId);
     if (dto.name !== undefined) c.name = dto.name.trim();
     if (dto.country !== undefined) c.country = dto.country.trim();
-    if (dto.website !== undefined) c.website = dto.website.trim() || null;
+    if (dto.website !== undefined) c.website = dto.website?.trim() || null;
     if (dto.size !== undefined) c.size = dto.size;
     if (dto.contactName !== undefined) c.contactName = dto.contactName.trim();
     await this.repo.save(c);
