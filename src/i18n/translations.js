@@ -13,9 +13,18 @@ const es = {
   meta: { title: "Ing. Woody · Desarrollador Full-Stack" },
   nav: {
     about: "Sobre mí", services: "Servicios", videos: "Videos", projects: "Proyectos",
-    reels: "Reels", socials: "Redes", contact: "Contacto", book: "Agendar",
+    reels: "Reels", socials: "Redes", contact: "Contacto", talento: "Talento", book: "Agendar",
     openMenu: "Abrir menú", closeMenu: "Cerrar menú",
     dark: "Activar modo oscuro", light: "Activar modo claro", language: "Idioma",
+  },
+  talento: {
+    eyebrow: "Talento · gratis para estudiantes",
+    title: "¿Estudias ingeniería?",
+    titleAccent: "Haz el examen gratis y crea tu perfil.",
+    text: "Talento es mi plataforma para desarrolladores junior de habla hispana: presentas un examen técnico hablado calificado con IA, creas tu perfil verificado y las empresas te encuentran. Sin filtros de currículo.",
+    cta: "Hacer el examen gratis",
+    ctaCompany: "Busco talento para mi empresa",
+    note: "Gratis para juniors · talento.ingwoody.com",
   },
   hero: {
     available: "Disponible para proyectos remotos",
@@ -113,9 +122,18 @@ const en = {
   meta: { title: "Ing. Woody · Full-Stack Developer" },
   nav: {
     about: "About", services: "Services", videos: "Videos", projects: "Projects",
-    reels: "Reels", socials: "Socials", contact: "Contact", book: "Book a call",
+    reels: "Reels", socials: "Socials", contact: "Contact", talento: "Talento", book: "Book a call",
     openMenu: "Open menu", closeMenu: "Close menu",
     dark: "Switch to dark mode", light: "Switch to light mode", language: "Language",
+  },
+  talento: {
+    eyebrow: "Talento · free for students",
+    title: "Studying engineering?",
+    titleAccent: "Take the free exam and create your profile.",
+    text: "Talento is my platform for Spanish-speaking junior developers: you take a spoken technical exam graded by AI, build a verified profile and companies find you. No résumé filters.",
+    cta: "Take the free exam",
+    ctaCompany: "I'm hiring junior talent",
+    note: "Free for juniors · talento.ingwoody.com",
   },
   hero: {
     available: "Available for remote projects",
@@ -213,9 +231,18 @@ const fr = {
   meta: { title: "Ing. Woody · Développeur Full-Stack" },
   nav: {
     about: "À propos", services: "Services", videos: "Vidéos", projects: "Projets",
-    reels: "Reels", socials: "Réseaux", contact: "Contact", book: "Prendre RDV",
+    reels: "Reels", socials: "Réseaux", contact: "Contact", talento: "Talento", book: "Prendre RDV",
     openMenu: "Ouvrir le menu", closeMenu: "Fermer le menu",
     dark: "Activer le mode sombre", light: "Activer le mode clair", language: "Langue",
+  },
+  talento: {
+    eyebrow: "Talento · gratuit pour les étudiants",
+    title: "Vous étudiez l'ingénierie ?",
+    titleAccent: "Passez l'examen gratuit et créez votre profil.",
+    text: "Talento est ma plateforme pour les développeurs juniors hispanophones : un examen technique oral noté par IA, un profil vérifié et des entreprises qui vous trouvent. Sans filtre de CV.",
+    cta: "Passer l'examen gratuit",
+    ctaCompany: "Je recrute des juniors",
+    note: "Gratuit pour les juniors · talento.ingwoody.com",
   },
   hero: {
     available: "Disponible pour des projets à distance",

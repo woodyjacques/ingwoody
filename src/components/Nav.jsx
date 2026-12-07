@@ -17,6 +17,7 @@ export default function Nav({ theme, onToggleTheme }) {
     { href: "#reels", label: t.nav.reels },
     { href: "#redes", label: t.nav.socials },
     { href: "#contacto", label: t.nav.contact },
+    { href: "#talento", label: t.nav.talento },
   ];
 
   useEffect(() => {

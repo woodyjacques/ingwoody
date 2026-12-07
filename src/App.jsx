@@ -1,5 +1,6 @@
 import Nav from "./components/Nav";
 import Hero from "./components/Hero";
+import Talento from "./components/Talento";
 import About from "./components/About";
 import Services from "./components/Services";
 import Videos from "./components/Videos";
@@ -21,6 +22,7 @@ export default function App() {
       <Nav theme={theme} onToggleTheme={toggle} />
       <main>
         <Hero />
+        <Talento />
         <About />
         <Services />
         <Videos />

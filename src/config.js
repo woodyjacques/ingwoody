@@ -155,3 +155,6 @@ export const DEPLOYED_SITES = [
   { name: "Legoft", url: "https://legoft.netlify.app/", image: "/projects/legoft.jpg", tag: { es: "Landing", en: "Landing page", fr: "Page vitrine" },
     desc: { es: "Página de servicios backend para potenciar el motor de tus aplicaciones.", en: "Backend services page to power the engine behind your applications.", fr: "Page de services backend pour propulser le moteur de vos applications." } },
 ];
+
+// Plataforma Talento (subdominio): https://talento.ingwoody.com
+export const TALENTO_URL = "https://talento.ingwoody.com";

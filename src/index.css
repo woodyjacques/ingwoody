@@ -557,3 +557,19 @@ ul { margin: 0; padding: 0; list-style: none; }
 [data-theme="dark"] .embed-card { background: var(--surface); }
 [data-theme="dark"] .lang { background: #0f1412; }
 [data-theme="dark"] .slider__item .site { background: var(--surface); }
+
+/* ── Talento (talento.ingwoody.com) ───────────────────────────── */
+.talento { padding: 0 0 clamp(3rem, 6vw, 5rem); }
+.talento__card {
+  position: relative; overflow: hidden; text-align: center;
+  padding: clamp(2.2rem, 5vw, 4rem) clamp(1.4rem, 4vw, 3.5rem);
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl, 28px);
+  box-shadow: var(--shadow-md);
+}
+.talento__glow { position: absolute; width: 420px; height: 420px; right: -140px; top: -200px; border-radius: 50%; background: var(--forest-soft); filter: blur(80px); pointer-events: none; }
+.talento__title { position: relative; font-size: clamp(1.9rem, 4vw, 3rem); margin: 0.8rem auto 1rem; max-width: 24ch; }
+.talento__title em { font-style: italic; color: var(--forest); display: block; }
+.talento__text { position: relative; color: var(--ink-2); font-size: 1.06rem; max-width: 62ch; margin: 0 auto; }
+.talento__actions { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem; margin-top: 1.8rem; }
+.talento__note { position: relative; margin-top: 1rem; color: var(--muted); font-size: 0.9rem; font-weight: 600; }
+.talento__actions .btn--lg { width: auto; }

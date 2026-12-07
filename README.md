@@ -101,3 +101,12 @@ src/
     ├── FloatingWhatsApp.jsx
     └── Icons.jsx
 ```
+
+## Talento (talento.ingwoody.com)
+
+Este repositorio también contiene la plataforma **Talento** para desarrolladores junior:
+
+- `talento/` — frontend (React + Vite + Tailwind). Se despliega como **otro sitio de Netlify** con base directory `talento`. Ver `talento/README.md`.
+- `api/` — backend (NestJS + MySQL en Clever Cloud). Ver `api/README.md` para variables, DNS (correo, subdominios) y despliegue.
+
+El sitio principal solo enlaza a Talento (menú y sección "¿Estudias ingeniería?").
