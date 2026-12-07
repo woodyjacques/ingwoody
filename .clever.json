@@ -1,0 +1,12 @@
+{
+  "apps": [
+    {
+      "app_id": "app_f100a31f-8ccd-4a89-a52a-c7b63226e39a",
+      "org_id": "user_21416a00-989e-4f1f-b838-cf5b93057f78",
+      "deploy_url": "https://push-n2-mtl-clevercloud-customers.services.clever-cloud.com/app_f100a31f-8ccd-4a89-a52a-c7b63226e39a.git",
+      "git_ssh_url": "git+ssh://git@push-n2-mtl-clevercloud-customers.services.clever-cloud.com/app_f100a31f-8ccd-4a89-a52a-c7b63226e39a.git",
+      "name": "talento-api",
+      "alias": "talento-api"
+    }
+  ]
+}

@@ -33,8 +33,8 @@ Aplicación **Node** en la misma organización que el add-on MySQL `talento-db`.
 
 ```
 APP_FOLDER=api
-CC_POST_BUILD_HOOK=npm run build
-CC_RUN_COMMAND=npm start
+CC_POST_BUILD_HOOK=cd api && npm run build
+CC_RUN_COMMAND=cd api && npm start
 NODE_ENV=production
 PORT=8080
 DB_HOST=<MYSQL_ADDON_HOST>   DB_PORT=<MYSQL_ADDON_PORT>   DB_DATABASE=<MYSQL_ADDON_DB>
