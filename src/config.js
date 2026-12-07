@@ -19,8 +19,8 @@ export const SOCIALS = [
   {
     id: "tiktok",
     label: "TikTok",
-    handle: "@ing_woody",
-    url: "https://www.tiktok.com/@ing_woody",
+    handle: "@ingwoody5",
+    url: "https://www.tiktok.com/@ingwoody5",
   },
   {
     id: "instagram",
@@ -101,10 +101,10 @@ export const YOUTUBE_VIDEOS = [
 // ───────────────────────────────────────────────────────────────
 //  TIKTOK — se incrusta el perfil con el widget oficial de TikTok.
 // ───────────────────────────────────────────────────────────────
-export const TIKTOK_USER = "ing_woody";
+export const TIKTOK_USER = "ingwoody5";
 
 // Reels de TikTok que se muestran en el slider (el ID va al final de la URL
-// del video: tiktok.com/@ing_woody/video/<ID>). El reproductor oficial ya
+// del video: tiktok.com/@ingwoody5/video/<ID>). El reproductor oficial ya
 // muestra el texto de cada video.
 export const TIKTOK_VIDEOS = [
   { id: "7714412741141843207" },
