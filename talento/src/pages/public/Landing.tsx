@@ -171,8 +171,8 @@ export function Landing() {
         <div className="container">
           <div className="card card--pad-lg relative overflow-hidden text-center">
             <div className="glow -right-20 -top-24 h-72 w-72 bg-forest-soft" />
-            <h2 className="title relative">¿Estudias ingeniería en sistemas?</h2>
-            <p className="lead relative mx-auto">Haz el examen gratis, recibe retroalimentación honesta y crea un perfil que habla por ti.</p>
+            <h2 className="title relative">¿Estás empezando en tecnología?</h2>
+            <p className="lead relative mx-auto">Desarrollo, datos, QA, redes o ciberseguridad; estudies lo que estudies o aprendas por tu cuenta: haz el examen gratis, recibe retroalimentación honesta y crea un perfil que habla por ti.</p>
             <Link to="/registro/junior" className="btn btn--primary btn--lg relative mt-6">Crear mi perfil gratis <ArrowRight size={18} /></Link>
           </div>
         </div>

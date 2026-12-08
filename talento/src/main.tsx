@@ -6,12 +6,14 @@ import './css/index.css';
 import { router } from './router/router';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
       <AuthProvider>
         <RouterProvider router={router} />
+        <FloatingWhatsApp />
         <Toaster
           position="top-center"
           toastOptions={{

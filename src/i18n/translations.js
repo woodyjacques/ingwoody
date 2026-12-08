@@ -19,7 +19,7 @@ const es = {
   },
   talento: {
     eyebrow: "Talento · gratis para estudiantes",
-    title: "¿Estudias ingeniería?",
+    title: "¿Estás empezando en tecnología?",
     titleAccent: "Haz el examen gratis y crea tu perfil.",
     text: "Talento es mi plataforma para desarrolladores junior de habla hispana: presentas un examen técnico hablado calificado con IA, creas tu perfil verificado y las empresas te encuentran. Sin filtros de currículo.",
     cta: "Hacer el examen gratis",
@@ -128,7 +128,7 @@ const en = {
   },
   talento: {
     eyebrow: "Talento · free for students",
-    title: "Studying engineering?",
+    title: "Getting started in tech?",
     titleAccent: "Take the free exam and create your profile.",
     text: "Talento is my platform for Spanish-speaking junior developers: you take a spoken technical exam graded by AI, build a verified profile and companies find you. No résumé filters.",
     cta: "Take the free exam",
