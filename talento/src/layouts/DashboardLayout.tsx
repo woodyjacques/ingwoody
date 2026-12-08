@@ -74,8 +74,10 @@ export function DashboardLayout({ items, title, extra }: { items: NavItem[]; tit
           </div>
         </header>
         {open && (
-          <div className="border-b border-line bg-bg p-4 lg:hidden">
+          // Fijo bajo la cabecera: se ve aunque la página esté desplazada hacia abajo.
+          <div className="fixed inset-x-0 bottom-0 top-[64px] z-40 overflow-y-auto border-b border-line bg-bg p-4 lg:hidden" role="dialog" aria-label="Menú">
             {nav()}
+            {extra && <div className="mt-3">{extra}</div>}
             <div className="mt-3 flex items-center justify-between gap-2">
               <span className="truncate text-sm text-muted">{user?.email}</span>
               <button className="btn btn--ghost btn--sm" onClick={salir}><LogOut size={16} /> Salir</button>
