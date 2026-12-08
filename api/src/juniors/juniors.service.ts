@@ -11,6 +11,8 @@ import { AiService } from '../ai/ai.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { stackLabel } from '../common/constants/stack';
 import { Contact, ContactStatus } from '../contacts/entities/contact.entity';
+import { ProfileReviewService } from '../reviews/profile-review.service';
+import { ReviewStatus } from '../reviews/review.types';
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const PHOTO_MAX = 2 * 1024 * 1024;
@@ -49,6 +51,7 @@ export class JuniorsService {
     private readonly storage: StorageService,
     private readonly ai: AiService,
     private readonly dataSource: DataSource,
+    private readonly reviews: ProfileReviewService,
   ) {}
 
   async byUserId(userId: number): Promise<JuniorProfile> {
@@ -73,6 +76,7 @@ export class JuniorsService {
       levelLabel: p.level ? LEVEL_LABEL[p.level] : null,
       profileComplete: p.isComplete(),
       missing: this.missingFields(p),
+      review: this.reviews.view(p),
       storageReady: this.storage.isConfigured(),
       aiReady: this.ai.isConfigured(),
     };
@@ -102,6 +106,7 @@ export class JuniorsService {
     if (dto.speaksSpanish !== undefined) p.speaksSpanish = dto.speaksSpanish;
     if (!p.speaksSpanish) throw new BadRequestException('Talento es una plataforma para desarrolladores que hablan español.');
     await this.repo.save(p);
+    this.reviews.queueJunior(p.id);
     return this.me(userId);
   }
 
@@ -123,6 +128,7 @@ export class JuniorsService {
     await this.storage.delete(p.photoKey);
     p.photoKey = key;
     await this.repo.save(p);
+    this.reviews.queueJunior(p.id);
     return { photoKey: key, photoUrl: await this.storage.urlFor(key) };
   }
 
@@ -159,6 +165,7 @@ export class JuniorsService {
       }
     }
     await this.repo.save(p);
+    this.reviews.queueJunior(p.id);
     return { cvKey: key, cvUrl: await this.storage.urlFor(key), cvSummary: summary, textExtracted: text.length > 80 };
   }
 
@@ -216,8 +223,10 @@ export class JuniorsService {
   /** Perfil público por slug. Registra la vista (empresa con sesión o IP anónima). */
   async publicProfile(slug: string, viewer: User | null, ip: string | undefined) {
     const p = await this.bySlug(slug);
-    if (!p || !p.isPublic || p.user?.status !== UserStatus.ACTIVE) throw new NotFoundException('Este perfil no está disponible');
-    const isOwner = viewer?.id === p.userId;
+    const isOwner = Boolean(p && viewer?.id === p.userId);
+    // El dueño siempre puede ver su perfil (para revisarlo); el resto solo si es público, está activo y la revisión lo aprobó.
+    const available = Boolean(p && p.isPublic && p.user?.status === UserStatus.ACTIVE && p.reviewStatus === ReviewStatus.APPROVED);
+    if (!p || (!available && !isOwner)) throw new NotFoundException('Este perfil no está disponible');
     if (!isOwner) {
       const companyId = viewer?.company?.id ?? (viewer?.role === 'company' ? await this.companyIdOf(viewer.id) : null);
       const ipHash = ip ? createHash('sha256').update(ip + (process.env.JWT_SECRET || '')).digest('hex').slice(0, 32) : null;

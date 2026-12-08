@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Building2, Mic, Receipt, MessageSquare, Settings, UserCog } from 'lucide-react';
+import { LayoutDashboard, Users, Building2, Mic, Receipt, MessageSquare, Settings, UserCog, Briefcase } from 'lucide-react';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
 
 export function AdminLayout() {
@@ -9,6 +9,7 @@ export function AdminLayout() {
         { to: '/admin', label: 'Métricas', icon: LayoutDashboard, end: true },
         { to: '/admin/juniors', label: 'Juniors', icon: Users },
         { to: '/admin/empresas', label: 'Empresas', icon: Building2 },
+        { to: '/admin/vacantes', label: 'Vacantes', icon: Briefcase },
         { to: '/admin/examenes', label: 'Exámenes', icon: Mic },
         { to: '/admin/pagos', label: 'Pagos', icon: Receipt },
         { to: '/admin/contactos', label: 'Contactos', icon: MessageSquare },

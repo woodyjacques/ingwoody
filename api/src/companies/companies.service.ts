@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
 import { Company, SearchFilters } from './entities/company.entity';
@@ -9,6 +9,8 @@ import { UpdateCompanyDto, SearchQueryDto } from './dto/company.dto';
 import { Contact, ContactStatus } from '../contacts/entities/contact.entity';
 import { StorageService } from '../storage/storage.service';
 import { sniffImage } from '../common/utils/files';
+import { ProfileReviewService } from '../reviews/profile-review.service';
+import { ReviewStatus } from '../reviews/review.types';
 
 const LOGO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const LOGO_MAX = 2 * 1024 * 1024;
@@ -24,6 +26,7 @@ export class CompaniesService {
     @InjectRepository(Contact) private readonly contacts: Repository<Contact>,
     private readonly juniors: JuniorsService,
     private readonly storage: StorageService,
+    private readonly reviews: ProfileReviewService,
   ) {}
 
   async byUserId(userId: number): Promise<Company> {
@@ -46,7 +49,14 @@ export class CompaniesService {
       this.contacts.count({ where: { companyId: c.id, status: ContactStatus.SENT } }),
       this.saved.count({ where: { companyId: c.id } }),
     ]);
-    return { ...c, logoUrl: await this.storage.urlFor(c.logoKey), storageReady: this.storage.isConfigured(), stats: { contacts, accepted, pending, saved: savedCount } };
+    return { ...c, logoUrl: await this.storage.urlFor(c.logoKey), storageReady: this.storage.isConfigured(), review: this.reviews.view(c), stats: { contacts, accepted, pending, saved: savedCount } };
+  }
+
+  /** Lanza si la empresa aún no fue aprobada (buscar, contactar y comprar créditos requieren aprobación). */
+  assertApproved(c: Company) {
+    if (c.reviewStatus === ReviewStatus.APPROVED) return;
+    const v = this.reviews.view(c);
+    throw new ForbiddenException(c.reviewStatus === ReviewStatus.REJECTED ? `Tu empresa no fue aprobada todavía. ${v.note || ''}`.trim() : `Tu empresa está en revisión. ${v.note || ''}`.trim());
   }
 
   /** Logo público de una empresa (null si no subió). */
@@ -65,6 +75,7 @@ export class CompaniesService {
     await this.storage.delete(c.logoKey);
     c.logoKey = key;
     await this.repo.save(c);
+    this.reviews.queueCompany(c.id);
     return { logoKey: key, logoUrl: await this.storage.urlFor(key) };
   }
 
@@ -73,6 +84,7 @@ export class CompaniesService {
     await this.storage.delete(c.logoKey);
     c.logoKey = null;
     await this.repo.save(c);
+    this.reviews.queueCompany(c.id);
     return { logoKey: null, logoUrl: null };
   }
 
@@ -85,6 +97,7 @@ export class CompaniesService {
     if (dto.contactName !== undefined) c.contactName = dto.contactName.trim();
     if (dto.about !== undefined) c.about = dto.about?.trim() || null;
     await this.repo.save(c);
+    this.reviews.queueCompany(c.id);
     return this.me(userId);
   }
 
@@ -95,12 +108,12 @@ export class CompaniesService {
     return { stack: stack.length ? stack : undefined, level: q.level || undefined, country: q.country?.trim() || undefined };
   }
 
-  /** Juniors públicos, activos y evaluados, ordenados por puntaje. Nunca expone correo. */
+  /** Juniors públicos, activos, evaluados y aprobados por la revisión, ordenados por puntaje. Nunca expone correo. */
   async search(filters: SearchFilters & { q?: string }, page = 1, limit = PAGE_SIZE, excludeIds: number[] = []) {
     const qb = this.juniorsRepo
       .createQueryBuilder('p')
       .innerJoin('p.user', 'u')
-      .where('p.isPublic = 1 AND u.status = :st AND u.isVerified = 1 AND p.score IS NOT NULL', { st: 'active' });
+      .where('p.isPublic = 1 AND u.status = :st AND u.isVerified = 1 AND p.score IS NOT NULL AND p.reviewStatus = :rv', { st: 'active', rv: ReviewStatus.APPROVED });
     if (filters.level) qb.andWhere('p.level = :level', { level: filters.level });
     if (filters.country) qb.andWhere('p.country = :country', { country: filters.country });
     if (filters.q) qb.andWhere('p.fullName LIKE :q', { q: `%${filters.q}%` });
@@ -121,6 +134,7 @@ export class CompaniesService {
 
   async searchFor(userId: number, q: SearchQueryDto) {
     const c = await this.byUserId(userId);
+    this.assertApproved(c);
     const filters = this.parseFilters(q);
     const page = Math.max(1, Number(q.page) || 1);
     const res = await this.search({ ...filters, q: q.q?.trim() }, page);
@@ -173,7 +187,7 @@ export class CompaniesService {
     return this.juniorsRepo
       .createQueryBuilder('p')
       .select('DISTINCT p.country', 'country')
-      .where('p.isPublic = 1 AND p.score IS NOT NULL')
+      .where('p.isPublic = 1 AND p.score IS NOT NULL AND p.reviewStatus = :rv', { rv: ReviewStatus.APPROVED })
       .orderBy('p.country', 'ASC')
       .getRawMany<{ country: string }>()
       .then((r) => r.map((x) => x.country));

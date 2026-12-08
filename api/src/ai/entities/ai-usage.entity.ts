@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
-export type AiPurpose = 'questions' | 'grade' | 'cv' | 'other';
+export type AiPurpose = 'questions' | 'grade' | 'cv' | 'review' | 'other';
 
 /** Registro de cada llamada a la IA con su costo estimado, para controlar el gasto. */
 @Entity('ai_usage')

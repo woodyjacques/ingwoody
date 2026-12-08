@@ -1,4 +1,7 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+
+/** Para quién es el paquete: empresas (contactos) o juniors (postulaciones). */
+export type PackageAudience = 'company' | 'junior';
 
 @Entity('credit_packages')
 export class CreditPackage {
@@ -19,4 +22,8 @@ export class CreditPackage {
 
   @Column({ type: 'int', default: 0 })
   sortOrder: number;
+
+  @Index()
+  @Column({ type: 'enum', enum: ['company', 'junior'], default: 'company' })
+  audience: PackageAudience;
 }

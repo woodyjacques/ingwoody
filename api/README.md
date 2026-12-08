@@ -79,6 +79,33 @@ Remitente: `hola@talento.ingwoody.com` (configurable con `RESEND_FROM_EMAIL`).
 
 Si algún día hace falta más (captcha en registro, bloqueo de IPs, WAF), lo natural es poner Cloudflare delante del dominio.
 
+## Revisión de perfiles con IA
+
+Ningún perfil es visible hasta que la revisión lo aprueba. Aplica a juniors y a empresas, y corre sola en segundo plano:
+
+- **Junior**: se revisa cuando el perfil tiene lo mínimo (foto, stack y GitHub) y cada vez que cambia algo relevante (datos, bio, foto, CV). Mientras no esté aprobado no aparece en búsquedas, portada ni perfil público (el dueño sí lo ve) y no puede ser contactado.
+- **Empresa**: se revisa al confirmar el correo y cada vez que edita su perfil o logo. Mientras no esté aprobada no puede buscar, contactar ni comprar créditos.
+- La IA aprueba por defecto y solo rechaza perfiles de prueba, ofensivos, con datos de contacto en la bio, enlaces falsos, estafas o suplantación. Al rechazar manda un correo con hasta 3 correcciones; al corregir y guardar se revisa de nuevo. Cada revisión cuesta alrededor de US$0.0002 con `claude-haiku-5-5`.
+- Si la IA no está disponible, el perfil queda pendiente y un cron lo reintenta cada 5 minutos (10 por pasada). El admin puede aprobar o rechazar a mano desde Juniors/Empresas; esa decisión vale hasta que la persona cambie su perfil.
+- Cada rechazo de la IA llega también a `ADMIN_NOTIFY_EMAIL`. Los asuntos de los correos se editan en Configuración (`email.review.*`).
+
+## Vacantes
+
+Las empresas aprobadas publican vacantes (hasta 10 abiertas) y los juniors se postulan desde la plataforma:
+
+- Cada vacante pasa por la misma revisión con IA que los perfiles: solo se publica si está aprobada, abierta y la empresa aprobada. Se rechazan ofertas de prueba, que no sean de tecnología, que cobren al candidato, discriminatorias, claramente senior o que pidan postularse por fuera. Al rechazar, la empresa recibe correo con hasta 3 correcciones; al editar se revisa de nuevo. El admin puede aprobar, rechazar o eliminar desde Vacantes.
+- **Postularse cuesta 1 crédito al junior** (necesita perfil aprobado, visible, examen presentado y saldo). La empresa recibe un correo con el mensaje y el perfil.
+- Aceptar no cuesta a la empresa y crea un contacto aceptado: la empresa recibe el correo del junior y el junior el de la empresa. Rechazar avisa al junior. Si la empresa no responde en `jobs.responseDays` días (7), la postulación se cierra sola y el crédito vuelve al junior; cerrar o borrar la vacante también devuelve los créditos pendientes.
+
+## Créditos para empresas y juniors
+
+El saldo vive en `companies.credits` y `junior_profiles.credits`; cada movimiento queda en `credit_transactions` (`LedgerService`, global). Las compras por PayPal (`/credits/*`) sirven para ambos roles; el junior las ve en `/junior/creditos`.
+
+- Los paquetes están separados por público (`credit_packages.audience`: company | junior), con precios propios editables en Ajustes → Paquetes; `GET /credits/packages?audience=junior` devuelve los de juniors.
+- **Bienvenida**: al confirmar el correo, cada cuenta nueva recibe una sola vez los créditos del paquete N de su lista (ajuste `credits.welcomePackage`, 3 por defecto = el paquete grande; 0 apaga el regalo).
+- **Cuentas repetidas** (`DuplicatesService`): al verificar el correo y antes de cada revisión con IA se comparan GitHub, LinkedIn, nombre + fecha de nacimiento, correo con alias (+algo o puntos en Gmail), web o nombre de empresa y la huella de la IP de registro (`users.signupIpHash`, hash con sal; nunca la IP en claro). Si hay coincidencias: no se regalan créditos, el perfil queda pendiente para revisión manual sin gastar IA y el admin recibe correo. En el admin puede «No es duplicado» (`POST /admin/users/:id/duplicates/clear`: regala la bienvenida y encola la revisión), volver a comprobar, suspender o eliminar.
+- Admin: `POST /admin/juniors/:id/credits` ajusta el saldo de un junior (igual que el de empresas).
+
 ## Rutas principales
 
 - `POST /auth/register/junior|company`, `/auth/login`, `/auth/verify-email`, `/auth/forgot-password`, `/auth/reset-password`, `GET /auth/me`
@@ -87,7 +114,8 @@ Si algún día hace falta más (captcha en registro, bloqueo de IPs, WAF), lo na
 - `GET /companies/search`, `GET/PUT /companies/me`, guardados en `/companies/me/saved`
 - `GET /credits/packages`, `POST /credits/orders`, `POST /credits/orders/:id/capture`, `POST /webhooks/paypal`
 - `POST /contacts`, `GET /contacts/company|junior`, `GET|POST /contacts/t/:token(/respond)`
+- `GET /jobs` (lista pública con filtros), `GET /jobs/:slug`, `POST /jobs/:id/apply` (junior), `GET /jobs/applications/mine`; empresa: `GET /jobs/mine`, `POST /jobs`, `PUT /jobs/:id`, `PATCH /jobs/:id/status`, `GET /jobs/:id/applications`, `POST /jobs/:id/applications/:appId/accept|reject`
 - `GET /public/stats`, `GET /public/juniors/:slug`
-- `/admin/*` (rol admin): métricas, juniors, empresas, exámenes, pedidos, contactos, paquetes, textos, IA
+- `/admin/*` (rol admin): métricas, juniors, empresas, exámenes, pedidos, contactos, paquetes, textos, IA; vacantes en `/admin/jobs`; revisión manual en `PATCH /admin/juniors|companies|jobs/:id/review` y `POST …/review/run` (volver a pasar la IA)
 
 Swagger: `/docs` (solo fuera de producción).

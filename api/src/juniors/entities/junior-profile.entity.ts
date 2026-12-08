@@ -1,5 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, OneToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
+import { ReviewStatus, ReviewedBy } from '../../reviews/review.types';
 
 export enum JuniorLevel {
   INICIAL = 'inicial',
@@ -98,6 +99,10 @@ export class JuniorProfile {
   @Column({ type: 'int', default: 0 })
   viewsCount: number;
 
+  /** Créditos para postularse a vacantes (1 por postulación). */
+  @Column({ type: 'int', default: 0 })
+  credits: number;
+
   @Index()
   @Column({ type: 'int', nullable: true })
   score: number | null;
@@ -116,6 +121,27 @@ export class JuniorProfile {
   /** Excepción puntual: puede repetir a partir de esta fecha aunque no haya pasado la espera. Se borra al presentar. */
   @Column({ type: 'datetime', nullable: true })
   examRetakeAt: Date | null;
+
+  /** Revisión del perfil (IA o admin). Solo los aprobados aparecen en búsquedas y pueden ser contactados. */
+  @Index()
+  @Column({ type: 'enum', enum: ReviewStatus, default: ReviewStatus.PENDING })
+  reviewStatus: ReviewStatus;
+
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  reviewNote: string | null;
+
+  @Column({ type: 'simple-json', nullable: true })
+  reviewIssues: string[] | null;
+
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  reviewedBy: ReviewedBy | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  reviewedAt: Date | null;
+
+  /** Huella del contenido revisado: si cambia, se vuelve a revisar. null = pendiente de revisar. */
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  reviewHash: string | null;
 
   @CreateDateColumn()
   createdAt: Date;

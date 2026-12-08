@@ -17,7 +17,7 @@ export default function Nav({ theme, onToggleTheme }) {
     { href: "#reels", label: t.nav.reels },
     { href: "#redes", label: t.nav.socials },
     { href: "#contacto", label: t.nav.contact },
-    { href: "#talento", label: t.nav.talento },
+    { href: "#talento", label: t.nav.talento, signal: true },
   ];
 
   useEffect(() => {
@@ -65,7 +65,13 @@ export default function Nav({ theme, onToggleTheme }) {
 
         <nav className={`nav__links ${open ? "is-open" : ""}`} aria-label="Principal">
           {links.map((l) => (
-            <a key={l.href} href={l.href} onClick={() => setOpen(false)}>
+            <a key={l.href} href={l.href} className={l.signal ? "nav__signal" : undefined} onClick={() => setOpen(false)}>
+              {l.signal && (
+                <span className="signal" aria-hidden="true">
+                  <span className="signal__ring" />
+                  <span className="signal__ring signal__ring--2" />
+                </span>
+              )}
               {l.label}
             </a>
           ))}

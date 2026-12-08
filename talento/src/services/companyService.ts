@@ -1,7 +1,8 @@
 import api from './api';
 import type { PublicJunior } from './publicService';
+import type { ProfileReview } from './review';
 
-export interface MyCompany { id: number; name: string; country: string; website: string | null; size: string; contactName: string; about: string | null; logoUrl: string | null; storageReady: boolean; credits: number; lastSearch: { stack?: string[]; level?: string; country?: string } | null; createdAt: string; stats: { contacts: number; accepted: number; pending: number; saved: number } }
+export interface MyCompany { id: number; name: string; country: string; website: string | null; size: string; contactName: string; about: string | null; logoUrl: string | null; storageReady: boolean; review: ProfileReview; credits: number; lastSearch: { stack?: string[]; level?: string; country?: string } | null; createdAt: string; stats: { contacts: number; accepted: number; pending: number; saved: number } }
 export interface SearchFilters { stack?: string[]; level?: string; country?: string; q?: string; page?: number }
 export interface SearchResult { items: PublicJunior[]; total: number; page: number; pages: number }
 

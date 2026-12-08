@@ -1,4 +1,4 @@
-import { IsArray, IsBoolean, IsInt, IsISO8601, IsNumber, IsOptional, IsString, Length, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
+import { IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsNumber, IsOptional, IsString, Length, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class SuspendDto {
@@ -10,6 +10,12 @@ export class SuspendDto {
 export class ExamPolicyDto {
   @IsOptional() @ValidateIf((o) => o.cooldownDays !== null) @IsInt() @Min(0) @Max(365) cooldownDays?: number | null;
   @IsOptional() @ValidateIf((o) => o.retakeAt !== null) @IsISO8601() retakeAt?: string | null;
+}
+
+/** Decisión manual sobre la revisión de un perfil. */
+export class ReviewDecisionDto {
+  @IsIn(['approved', 'rejected']) status: 'approved' | 'rejected';
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
 }
 
 export class NoteDto {
@@ -28,6 +34,7 @@ export class PackageDto {
   @IsNumber() @Min(0) @Max(100000) priceUsd: number;
   @IsBoolean() isActive: boolean;
   @IsInt() @Min(0) sortOrder: number;
+  @IsOptional() @IsIn(['company', 'junior']) audience?: 'company' | 'junior';
 }
 
 export class PackagesDto {

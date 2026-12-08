@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BadgeCheck, Building2, GraduationCap, ListChecks, Search, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Building2, GraduationCap, ListChecks, Search, ShieldCheck, Sparkles, Briefcase } from 'lucide-react';
 import publicService from '../../services/publicService';
 import type { PublicStats, Showcase } from '../../services/publicService';
 import { Marquee } from '../../components/Marquee';
@@ -26,7 +26,7 @@ export function Landing() {
         <div className="glow -bottom-52 -left-32 h-[420px] w-[420px] bg-sand-soft" />
         <div className="container relative grid gap-10 py-14 md:py-24 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
           <div className="reveal">
-            <span className="eyebrow"><span className="dot" /> Gratis para desarrolladores junior</span>
+            <span className="eyebrow"><span className="dot" /> Examen gratis y créditos de regalo al registrarte</span>
             <h1 className="mt-4 font-head text-[clamp(2.4rem,6vw,4.3rem)] font-semibold leading-[1.05] tracking-tight">
               Tu primer empleo en tecnología <em className="italic text-forest">empieza con lo que sabes</em>.
             </h1>
@@ -70,6 +70,11 @@ export function Landing() {
               <p className="mt-1 font-head text-4xl font-semibold">{stats ? n(stats.contactsAccepted) : '—'}</p>
               <p className="text-sm text-muted">contactos aceptados</p>
             </div>
+            <Link to="/vacantes" className="card transition hover:-translate-y-0.5 hover:shadow-md">
+              <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted">Vacantes abiertas</p>
+              <p className="mt-1 font-head text-4xl font-semibold text-forest">{stats ? n(stats.jobsOpen) : '—'}</p>
+              <p className="text-sm font-bold text-forest">Ver vacantes →</p>
+            </Link>
           </div>
         </div>
       </section>
@@ -123,6 +128,7 @@ export function Landing() {
             <h2 className="title">Contrata juniors <em>ya evaluados</em></h2>
             <p className="lead">Filtra por stack, nivel y país. Revisa su examen técnico pregunta por pregunta antes de la primera llamada. Pagas solo por los contactos que haces.</p>
             <ul className="mt-6 grid gap-3 text-ink-2">
+              <li className="flex gap-3"><Briefcase className="shrink-0 text-forest" /> Publica vacantes y recibe postulaciones de juniors con puntaje. Al registrarte recibes créditos de regalo para empezar.</li>
               <li className="flex gap-3"><ShieldCheck className="shrink-0 text-forest" /> Correo verificado y examen con señales anti-trampa.</li>
               <li className="flex gap-3"><Sparkles className="shrink-0 text-forest" /> Puntaje 0-100 y nivel: Inicial, En desarrollo, Sólido o Destacado.</li>
               <li className="flex gap-3"><BadgeCheck className="shrink-0 text-forest" /> Si el candidato no responde en 48 horas, te devolvemos el crédito.</li>

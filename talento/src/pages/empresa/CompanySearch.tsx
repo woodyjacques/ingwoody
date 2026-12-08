@@ -10,6 +10,8 @@ import { Loading } from '../../components/Loading';
 import { JuniorCard } from '../../components/JuniorCard';
 import { LEVELS, STACK_OPTIONS, stackLabel } from '../../data/stack';
 import { CountrySelect } from '../../components/CountrySelect';
+import { ReviewBanner } from '../../components/ReviewBanner';
+import type { ProfileReview } from '../../services/review';
 
 export function CompanySearch() {
   const [stack, setStack] = useState<string[]>([]);
@@ -21,12 +23,16 @@ export function CompanySearch() {
   const [res, setRes] = useState<SearchResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [showAll, setShowAll] = useState(false);
+  // null = aún no sabemos; la búsqueda solo se habilita cuando la empresa está aprobada.
+  const [review, setReview] = useState<ProfileReview | null>(null);
 
-  useEffect(() => { companyService.countries().then(setCountries).catch(() => undefined); }, []);
+  useEffect(() => { companyService.me().then((c) => setReview(c.review)).catch((e) => toast.error(errorMessage(e))); }, []);
+  useEffect(() => { if (review?.status === 'approved') companyService.countries().then(setCountries).catch(() => undefined); }, [review?.status]);
   useEffect(() => {
+    if (review?.status !== 'approved') return;
     setLoading(true);
     companyService.search({ stack, level: level || undefined, country: country || undefined, q: q || undefined, page }).then(setRes).catch((e) => toast.error(errorMessage(e))).finally(() => setLoading(false));
-  }, [stack, level, country, q, page]);
+  }, [review?.status, stack, level, country, q, page]);
 
   const toggle = (k: string) => { setPage(1); setStack((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k])); };
   const clear = () => { setStack([]); setLevel(''); setCountry(''); setQ(''); setPage(1); };
@@ -36,6 +42,7 @@ export function CompanySearch() {
   return (
     <div className="grid gap-6">
       <header><span className="eyebrow"><Search size={14} /> Buscar talento</span><h1 className="font-head text-3xl font-semibold">Juniors evaluados, ordenados por puntaje</h1></header>
+      {!review ? <Loading /> : review.status !== 'approved' ? <ReviewBanner review={review} kind="company" /> : (<>
       <section className="card grid gap-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Nivel"><Select value={level} onChange={(e) => { setLevel(e.target.value); setPage(1); }}><option value="">Todos</option>{LEVELS.map((l) => <option key={l.key} value={l.key}>{l.label} · {l.desc}</option>)}</Select></Field>
@@ -57,6 +64,7 @@ export function CompanySearch() {
           <Pagination page={res.page} pages={res.pages} onChange={setPage} />
         </>
       ) : null}
+      </>)}
     </div>
   );
 }

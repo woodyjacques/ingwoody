@@ -26,7 +26,7 @@ describe('ContactsService.tick (cierre a las 48 h)', () => {
     expect(c.status).toBe(ContactStatus.NO_RESPONSE);
     expect(c.refunded).toBe(true);
     expect(credits.adjust).toHaveBeenCalledTimes(1);
-    expect(credits.adjust.mock.calls[0].slice(0, 2)).toEqual([7, 1]);
+    expect(credits.adjust.mock.calls[0].slice(0, 2)).toEqual([{ companyId: 7 }, 1]);
     expect(email.sendContactNoResponse).toHaveBeenCalledWith('empresa@example.com', 'Luis', 'Ana Pérez', 3);
     expect(repo.save).toHaveBeenCalledWith(c);
   });

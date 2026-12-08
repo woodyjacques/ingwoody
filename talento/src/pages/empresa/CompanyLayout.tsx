@@ -1,4 +1,4 @@
-import { Home, Search, Coins, MessageSquare, Bookmark, Building2, Settings } from 'lucide-react';
+import { Home, Search, Coins, MessageSquare, Bookmark, Building2, Settings, Briefcase } from 'lucide-react';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
 import { useAuth } from '../../context/AuthContext';
 
@@ -11,6 +11,7 @@ export function CompanyLayout() {
       items={[
         { to: '/empresa', label: 'Inicio', icon: Home, end: true },
         { to: '/empresa/buscar', label: 'Buscar talento', icon: Search },
+        { to: '/empresa/vacantes', label: 'Vacantes', icon: Briefcase },
         { to: '/empresa/guardados', label: 'Guardados', icon: Bookmark },
         { to: '/empresa/contactos', label: 'Contactos', icon: MessageSquare },
         { to: '/empresa/creditos', label: 'Créditos', icon: Coins },

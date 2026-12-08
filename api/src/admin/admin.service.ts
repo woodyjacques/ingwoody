@@ -11,10 +11,16 @@ import { ProfileView } from '../juniors/entities/profile-view.entity';
 import { CreditTransaction } from '../credits/entities/credit-transaction.entity';
 import { SavedCandidate } from '../companies/entities/saved-candidate.entity';
 import { AiUsage } from '../ai/entities/ai-usage.entity';
+import { Job, JobStatus } from '../jobs/entities/job.entity';
+import { ApplicationStatus, JobApplication } from '../jobs/entities/job-application.entity';
 import { ExamsService } from '../exams/exams.service';
 import { StorageService } from '../storage/storage.service';
 import { AiService } from '../ai/ai.service';
 import { EmailService } from '../email/email.service';
+import { ProfileReviewService } from '../reviews/profile-review.service';
+import { DuplicatesService } from '../duplicates/duplicates.service';
+import { LedgerService } from '../credits/ledger.service';
+import { ReviewStatus } from '../reviews/review.types';
 
 const PAGE = 25;
 
@@ -31,11 +37,16 @@ export class AdminService {
     @InjectRepository(CreditTransaction) private readonly ledger: Repository<CreditTransaction>,
     @InjectRepository(SavedCandidate) private readonly saved: Repository<SavedCandidate>,
     @InjectRepository(AiUsage) private readonly aiUsage: Repository<AiUsage>,
+    @InjectRepository(Job) private readonly jobsRepo: Repository<Job>,
+    @InjectRepository(JobApplication) private readonly applications: Repository<JobApplication>,
     private readonly dataSource: DataSource,
     private readonly examsService: ExamsService,
     private readonly storage: StorageService,
     private readonly ai: AiService,
     private readonly email: EmailService,
+    private readonly reviews: ProfileReviewService,
+    private readonly duplicates: DuplicatesService,
+    private readonly ledgerService: LedgerService,
   ) {}
 
   async metrics() {
@@ -59,6 +70,20 @@ export class AdminService {
       this.orders.createQueryBuilder('o').select('COALESCE(SUM(o.amountUsd),0)', 'n').where('o.status = :s', { s: OrderStatus.PAID }).getRawOne<{ n: string }>().then((r) => Number(r?.n || 0)),
       this.orders.count({ where: { status: OrderStatus.PENDING } }),
     ]);
+    const [jobsOpen, jobsPending, jobsRejected, applicationsTotal, applicationsAccepted] = await Promise.all([
+      this.jobsRepo.count({ where: { status: JobStatus.OPEN, reviewStatus: ReviewStatus.APPROVED } }),
+      this.jobsRepo.count({ where: { reviewStatus: ReviewStatus.PENDING } }),
+      this.jobsRepo.count({ where: { reviewStatus: ReviewStatus.REJECTED } }),
+      this.applications.count(),
+      this.applications.count({ where: { status: ApplicationStatus.ACCEPTED } }),
+    ]);
+    const duplicatesPending = await this.users.createQueryBuilder('u').where('u.duplicateFlags IS NOT NULL AND u.duplicateClearedAt IS NULL').getCount();
+    const [juniorsPending, juniorsRejected, companiesPending, companiesRejected] = await Promise.all([
+      this.juniors.createQueryBuilder('p').where('p.reviewStatus = :s AND p.photoKey IS NOT NULL AND p.githubUrl IS NOT NULL', { s: ReviewStatus.PENDING }).getCount(),
+      this.juniors.count({ where: { reviewStatus: ReviewStatus.REJECTED } }),
+      this.companies.createQueryBuilder('c').innerJoin('c.user', 'u').where('c.reviewStatus = :s AND u.isVerified = 1', { s: ReviewStatus.PENDING }).getCount(),
+      this.companies.count({ where: { reviewStatus: ReviewStatus.REJECTED } }),
+    ]);
     const responded = contactsAccepted + contactsRejected;
     const avgScore = await this.juniors.createQueryBuilder('p').select('AVG(p.score)', 'avg').where('p.score IS NOT NULL').getRawOne<{ avg: string }>();
     return {
@@ -68,19 +93,22 @@ export class AdminService {
       views,
       contacts: { sent: contactsSent, accepted: contactsAccepted, rejected: contactsRejected, noResponse: contactsNoResponse, acceptanceRate: responded ? Math.round((contactsAccepted / responded) * 100) : 0 },
       credits: { ordersPaid, sold: creditsSold, revenueUsd: revenue, pendingOrders },
+      review: { juniorsPending, juniorsRejected, companiesPending, companiesRejected, jobsPending, jobsRejected, duplicatesPending },
+      jobs: { open: jobsOpen, applications: applicationsTotal, accepted: applicationsAccepted },
       services: { email: this.email.isConfigured(), emailProvider: this.email.provider, emailUsage: this.email.usage(), storage: this.storage.isConfigured(), ai: this.ai.isConfigured(), aiModel: this.ai.model },
     };
   }
 
-  async listJuniors(q?: string, page = 1) {
+  async listJuniors(q?: string, page = 1, review?: string) {
     const qb = this.juniors.createQueryBuilder('p').innerJoinAndSelect('p.user', 'u').orderBy('p.createdAt', 'DESC');
-    if (q) qb.where('p.fullName LIKE :q OR u.email LIKE :q OR p.slug LIKE :q', { q: `%${q}%` });
+    if (q) qb.where('(p.fullName LIKE :q OR u.email LIKE :q OR p.slug LIKE :q)', { q: `%${q}%` });
+    if (review && Object.values(ReviewStatus).includes(review as ReviewStatus)) qb.andWhere('p.reviewStatus = :rv', { rv: review });
     const [rows, total] = await qb.skip((page - 1) * PAGE).take(PAGE).getManyAndCount();
     return {
       total,
       page,
       pages: Math.max(1, Math.ceil(total / PAGE)),
-      items: rows.map((p) => ({ id: p.id, userId: p.userId, fullName: p.fullName, slug: p.slug, email: p.user.email, country: p.country, stack: p.stack, score: p.score, level: p.level, isPublic: p.isPublic, viewsCount: p.viewsCount, lastExamAt: p.lastExamAt, status: p.user.status, isVerified: p.user.isVerified, createdAt: p.createdAt, hasPhoto: Boolean(p.photoKey), hasCv: Boolean(p.cvKey) })),
+      items: rows.map((p) => ({ id: p.id, userId: p.userId, fullName: p.fullName, slug: p.slug, email: p.user.email, country: p.country, stack: p.stack, score: p.score, level: p.level, isPublic: p.isPublic, viewsCount: p.viewsCount, lastExamAt: p.lastExamAt, status: p.user.status, isVerified: p.user.isVerified, createdAt: p.createdAt, hasPhoto: Boolean(p.photoKey), hasCv: Boolean(p.cvKey), credits: p.credits, review: this.reviews.view(p), duplicates: this.duplicates.pending(p.user), welcomeCreditsAt: p.user.welcomeCreditsAt })),
     };
   }
 
@@ -97,6 +125,8 @@ export class AdminService {
       isVerified: p.user.isVerified,
       photoUrl: await this.storage.urlFor(p.photoKey),
       cvUrl: await this.storage.urlFor(p.cvKey),
+      review: this.reviews.view(p),
+      duplicates: this.duplicates.pending(p.user),
       examPolicy: {
         cooldownDays: p.examCooldownDays,
         generalCooldownDays: await this.examsService.settings.getNumber('exam.cooldownDays', this.examsService.defaultCooldownDays),
@@ -109,9 +139,10 @@ export class AdminService {
     };
   }
 
-  async listCompanies(q?: string, page = 1) {
+  async listCompanies(q?: string, page = 1, review?: string) {
     const qb = this.companies.createQueryBuilder('c').innerJoinAndSelect('c.user', 'u').orderBy('c.createdAt', 'DESC');
-    if (q) qb.where('c.name LIKE :q OR u.email LIKE :q OR c.contactName LIKE :q', { q: `%${q}%` });
+    if (q) qb.where('(c.name LIKE :q OR u.email LIKE :q OR c.contactName LIKE :q)', { q: `%${q}%` });
+    if (review && Object.values(ReviewStatus).includes(review as ReviewStatus)) qb.andWhere('c.reviewStatus = :rv', { rv: review });
     const [rows, total] = await qb.skip((page - 1) * PAGE).take(PAGE).getManyAndCount();
     const ids = rows.map((r) => r.id);
     const counts = ids.length
@@ -122,7 +153,7 @@ export class AdminService {
       total,
       page,
       pages: Math.max(1, Math.ceil(total / PAGE)),
-      items: await Promise.all(rows.map(async (c) => ({ id: c.id, userId: c.userId, name: c.name, logoUrl: await this.storage.urlFor(c.logoKey), about: c.about, email: c.user.email, contactName: c.contactName, country: c.country, size: c.size, website: c.website, credits: c.credits, contacts: byId.get(c.id) || 0, status: c.user.status, isVerified: c.user.isVerified, createdAt: c.createdAt, lastSearch: c.lastSearch }))),
+      items: await Promise.all(rows.map(async (c) => ({ id: c.id, userId: c.userId, name: c.name, logoUrl: await this.storage.urlFor(c.logoKey), about: c.about, email: c.user.email, contactName: c.contactName, country: c.country, size: c.size, website: c.website, credits: c.credits, contacts: byId.get(c.id) || 0, status: c.user.status, isVerified: c.user.isVerified, createdAt: c.createdAt, lastSearch: c.lastSearch, review: this.reviews.view(c), duplicates: this.duplicates.pending(c.user), welcomeCreditsAt: c.user.welcomeCreditsAt }))),
     };
   }
 
@@ -144,6 +175,32 @@ export class AdminService {
     exam.answers.sort((a, b) => a.idx - b.idx);
     const detail = this.examsService.detail(exam);
     return { ...detail, junior: { id: exam.junior.id, fullName: exam.junior.fullName, slug: exam.junior.slug, email: exam.junior.user.email, stack: exam.junior.stack } };
+  }
+
+  // ───────────── Cuentas repetidas ─────────────
+
+  async checkDuplicates(userId: number) {
+    const user = await this.users.findOne({ where: { id: userId } });
+    if (!user) throw new NotFoundException('Usuario no encontrado');
+    if (user.duplicateClearedAt) await this.users.update({ id: userId }, { duplicateClearedAt: null });
+    const flags = await this.duplicates.refresh(userId);
+    return { duplicates: flags };
+  }
+
+  /** El admin confirma que no es una cuenta repetida: se regala la bienvenida (si no la tuvo) y el perfil vuelve a la cola de la IA. */
+  async clearDuplicates(userId: number) {
+    const user = await this.users.findOne({ where: { id: userId } });
+    if (!user) throw new NotFoundException('Usuario no encontrado');
+    await this.users.update({ id: userId }, { duplicateClearedAt: new Date() });
+    const welcome = user.isVerified ? await this.ledgerService.grantWelcome(user) : 0;
+    if (user.role === UserRole.JUNIOR) {
+      const p = await this.juniors.findOne({ where: { userId } });
+      if (p) await this.reviews.queueJunior(p.id);
+    } else if (user.role === UserRole.COMPANY) {
+      const c = await this.companies.findOne({ where: { userId } });
+      if (c) await this.reviews.queueCompany(c.id);
+    }
+    return { ok: true, welcomeCredits: welcome };
   }
 
   async setSuspended(userId: number, suspended: boolean, reason?: string) {

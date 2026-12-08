@@ -17,6 +17,7 @@ export function PublicLayout() {
         <div className="container flex h-[68px] items-center justify-between gap-4">
           <Link to="/" aria-label="Talento, inicio"><Logo /></Link>
           <nav className="hidden items-center gap-6 text-sm font-semibold text-ink-2 md:flex">
+            <NavLink to="/vacantes" className="hover:text-forest">Vacantes</NavLink>
             <NavLink to="/#como-funciona" className="hover:text-forest">Cómo funciona</NavLink>
             <NavLink to="/#empresas" className="hover:text-forest">Para empresas</NavLink>
             <a href={linkIngwoody} target="_blank" rel="noreferrer" className="hover:text-forest">ingwoody.com</a>
@@ -36,6 +37,7 @@ export function PublicLayout() {
         </div>
         {open && (
           <nav className="container flex flex-col gap-1 pb-4 md:hidden" onClick={() => setOpen(false)}>
+            <Link to="/vacantes" className="nav-link">Vacantes</Link>
             <Link to="/#como-funciona" className="nav-link">Cómo funciona</Link>
             <Link to="/#empresas" className="nav-link">Para empresas</Link>
             {!isAuthenticated && <Link to="/entrar" className="nav-link">Entrar</Link>}

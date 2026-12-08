@@ -8,6 +8,7 @@ import { Company } from '../companies/entities/company.entity';
 import { CompaniesService } from '../companies/companies.service';
 import { JuniorsService } from '../juniors/juniors.service';
 import { CreditsService } from '../credits/credits.service';
+import { ReviewStatus } from '../reviews/review.types';
 import { CreditReason } from '../credits/entities/credit-transaction.entity';
 import { EmailService } from '../email/email.service';
 import { SettingsService } from '../settings/settings.service';
@@ -35,8 +36,9 @@ export class ContactsService {
 
   async create(userId: number, juniorId: number, message: string) {
     const company = await this.companies.byUserId(userId);
+    this.companies.assertApproved(company);
     const junior = await this.juniorsRepo.findOne({ where: { id: juniorId }, relations: { user: true } });
-    if (!junior || !junior.isPublic || junior.user.status !== UserStatus.ACTIVE) throw new NotFoundException('Este candidato no está disponible');
+    if (!junior || !junior.isPublic || junior.user.status !== UserStatus.ACTIVE || junior.reviewStatus !== ReviewStatus.APPROVED) throw new NotFoundException('Este candidato no está disponible');
     if (junior.score === null) throw new BadRequestException('Este candidato todavía no presentó el examen');
     const open = await this.repo.findOne({ where: { companyId: company.id, juniorId, status: ContactStatus.SENT } });
     if (open) throw new BadRequestException('Ya tienes un contacto pendiente con este candidato. Espera su respuesta.');
@@ -51,13 +53,26 @@ export class ContactsService {
       expiresAt: addHours(new Date(), this.responseHours),
     });
     await this.repo.save(contact);
-    const balance = await this.credits.adjust(company.id, -1, CreditReason.CONTACT, contact.id, `Contacto a ${junior.fullName}`);
+    const balance = await this.credits.adjust({ companyId: company.id }, -1, CreditReason.CONTACT, contact.id, `Contacto a ${junior.fullName}`);
 
     this.email.sendContactToJunior(junior.user.email, junior.fullName, company.name, contact.message, contact.token).catch(() => undefined);
 
     if (balance === 0) this.zeroCredits(company).catch((e) => this.logger.warn(`Correo 0 créditos: ${e?.message}`));
 
     return { contact: await this.viewForCompany(contact), credits: balance, message: await this.settings.get('contact.autoreply') };
+  }
+
+  /**
+   * Contacto que nace aceptado: la empresa acepta la postulación de un junior a una vacante.
+   * No cuesta crédito a la empresa (el junior ya pagó el suyo al postularse); ambos reciben el correo del otro.
+   */
+  async createAccepted(company: Company, junior: JuniorProfile, message: string) {
+    if (!junior.user) throw new NotFoundException('Este candidato no está disponible');
+    const now = new Date();
+    const contact = await this.repo.save(this.repo.create({ companyId: company.id, juniorId: junior.id, message: message.trim(), status: ContactStatus.ACCEPTED, token: randomToken(), expiresAt: now, respondedAt: now }));
+    const companyEmail = company.user?.email;
+    if (companyEmail) this.email.sendContactAccepted(companyEmail, company.contactName, junior.user.email, junior.fullName, junior.slug, contact.message).catch(() => undefined);
+    return { contact, balance: company.credits };
   }
 
   private async zeroCredits(company: Company) {
@@ -152,7 +167,7 @@ export class ContactsService {
     c.status = ContactStatus.NO_RESPONSE;
     c.respondedAt = null;
     if (!c.refunded) {
-      const balance = await this.credits.adjust(c.companyId, 1, CreditReason.REFUND, c.id, 'Sin respuesta en 48 h');
+      const balance = await this.credits.adjust({ companyId: c.companyId }, 1, CreditReason.REFUND, c.id, 'Sin respuesta en 48 h');
       c.refunded = true;
       await this.repo.save(c);
       const company = c.company?.user ? c.company : await this.companies.byId(c.companyId);

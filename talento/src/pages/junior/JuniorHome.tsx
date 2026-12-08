@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ComponentType } from 'react';
 import { Link } from 'react-router-dom';
 import { Camera, Check, Copy, Download, FileText, ListChecks, PenLine, Share2 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { Github } from '../../components/BrandIcons';
 import toast from 'react-hot-toast';
 import juniorService from '../../services/juniorService';
@@ -9,6 +10,7 @@ import type { MyProfile, JuniorStats } from '../../services/juniorService';
 import { errorMessage } from '../../services/api';
 import { Avatar, Level, Score, Stat } from '../../components/ui';
 import { Loading } from '../../components/Loading';
+import { ReviewBanner } from '../../components/ReviewBanner';
 
 const STEPS: Array<{ key: string; label: string; to: string; icon: ComponentType<{ size?: number }> }> = [
   { key: 'foto', label: 'Sube tu foto', to: '/junior/perfil#foto', icon: Camera },
@@ -20,6 +22,8 @@ const STEPS: Array<{ key: string; label: string; to: string; icon: ComponentType
 ];
 
 export function JuniorHome() {
+  const { user } = useAuth();
+  const credits = user?.junior?.credits ?? 0;
   const [p, setP] = useState<MyProfile | null>(null);
   const [stats, setStats] = useState<JuniorStats | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -70,6 +74,7 @@ export function JuniorHome() {
         </div>
       </header>
 
+      <ReviewBanner review={p.review} kind="junior" />
       {!p.isPublic && <p className="alert alert--warn">Tu perfil está oculto: las empresas no pueden verte. <Link to="/junior/perfil" className="underline">Cambiar</Link></p>}
 
       <div className="grid gap-4 md:grid-cols-4">
@@ -83,6 +88,7 @@ export function JuniorHome() {
         <Stat label="Vistas de tu perfil" value={stats?.views ?? '—'} hint={stats ? `visto por ${stats.companies} empresa${stats.companies === 1 ? '' : 's'}` : undefined} />
         <Stat label="Contactos" value={stats?.contacts ?? '—'} hint={stats ? `${stats.accepted} aceptado${stats.accepted === 1 ? '' : 's'}` : undefined} />
       </div>
+      <div className="alert alert--info flex flex-wrap items-center justify-between gap-2"><span>Tienes <strong>{credits}</strong> crédito{credits === 1 ? '' : 's'}. Cada postulación a una vacante cuesta 1; si la empresa no responde, se te devuelve.</span><div className="flex gap-2"><Link to="/vacantes" className="btn btn--soft btn--sm">Ver vacantes</Link><Link to="/junior/creditos" className="btn btn--primary btn--sm">{credits === 0 ? 'Comprar créditos' : 'Mis créditos'}</Link></div></div>
 
       <section className="card card--pad-lg">
         <div className="flex items-center justify-between gap-3">

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, ParseIntPipe, Post, RawBodyRequest, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, ParseIntPipe, Post, Query, RawBodyRequest, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
@@ -15,50 +15,51 @@ import { CreateOrderDto } from './dto/order.dto';
 export class CreditsController {
   constructor(private readonly credits: CreditsService) {}
 
+  /** Paquetes públicos: `?audience=junior` para los de juniors (por defecto, empresas). */
   @Get('credits/packages')
-  packages() {
-    return this.credits.listPackages();
+  packages(@Query('audience') audience?: string) {
+    return this.credits.listPackages(audience === 'junior' ? 'junior' : 'company');
   }
 
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.COMPANY)
+  @Roles(UserRole.COMPANY, UserRole.JUNIOR)
   @Throttle({ default: { ttl: 3_600_000, limit: 20 } })
   @Post('credits/orders')
   create(@GetUser() user: User, @Body() dto: CreateOrderDto) {
-    return this.credits.createOrder(user.id, dto.packageId);
+    return this.credits.createOrder(user, dto.packageId);
   }
 
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.COMPANY)
+  @Roles(UserRole.COMPANY, UserRole.JUNIOR)
   @Post('credits/orders/:id/capture')
   capture(@GetUser() user: User, @Param('id', ParseIntPipe) id: number) {
-    return this.credits.capture(user.id, id);
+    return this.credits.capture(user, id);
   }
 
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.COMPANY)
+  @Roles(UserRole.COMPANY, UserRole.JUNIOR)
   @Post('credits/orders/:id/cancel')
   cancel(@GetUser() user: User, @Param('id', ParseIntPipe) id: number) {
-    return this.credits.cancelOwn(user.id, id);
+    return this.credits.cancelOwn(user, id);
   }
 
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.COMPANY)
+  @Roles(UserRole.COMPANY, UserRole.JUNIOR)
   @Get('credits/orders')
   orders(@GetUser() user: User) {
-    return this.credits.myOrders(user.id);
+    return this.credits.myOrders(user);
   }
 
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.COMPANY)
+  @Roles(UserRole.COMPANY, UserRole.JUNIOR)
   @Get('credits/transactions')
   transactions(@GetUser() user: User) {
-    return this.credits.myTransactions(user.id);
+    return this.credits.myTransactions(user);
   }
 
   /** PayPal llama aquí. Se verifica la firma con la API de PayPal antes de hacer nada. */

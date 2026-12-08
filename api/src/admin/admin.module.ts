@@ -13,12 +13,15 @@ import { CreditTransaction } from '../credits/entities/credit-transaction.entity
 import { SavedCandidate } from '../companies/entities/saved-candidate.entity';
 import { AiUsage } from '../ai/entities/ai-usage.entity';
 import { ExamAnswer } from '../exams/entities/exam-answer.entity';
+import { Job } from '../jobs/entities/job.entity';
+import { JobApplication } from '../jobs/entities/job-application.entity';
 import { ExamsModule } from '../exams/exams.module';
 import { CreditsModule } from '../credits/credits.module';
 import { ContactsModule } from '../contacts/contacts.module';
+import { JobsModule } from '../jobs/jobs.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User, JuniorProfile, ProfileView, Company, Exam, ExamAnswer, Contact, CreditOrder, CreditTransaction, SavedCandidate, AiUsage]), ExamsModule, CreditsModule, ContactsModule],
+  imports: [TypeOrmModule.forFeature([User, JuniorProfile, ProfileView, Company, Exam, ExamAnswer, Contact, CreditOrder, CreditTransaction, SavedCandidate, AiUsage, Job, JobApplication]), ExamsModule, CreditsModule, ContactsModule, JobsModule],
   controllers: [AdminController],
   providers: [AdminService],
 })

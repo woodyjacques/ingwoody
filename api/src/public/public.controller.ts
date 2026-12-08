@@ -6,6 +6,8 @@ import { Throttle } from '@nestjs/throttler';
 import { JuniorsService } from '../juniors/juniors.service';
 import { JuniorProfile } from '../juniors/entities/junior-profile.entity';
 import { Company } from '../companies/entities/company.entity';
+import { ReviewStatus } from '../reviews/review.types';
+import { JobsService } from '../jobs/jobs.service';
 import { Contact, ContactStatus } from '../contacts/entities/contact.entity';
 import { OptionalJwtAuthGuard } from '../common/guards/optional-jwt.guard';
 import { GetUser } from '../common/decorators/get-user.decorator';
@@ -28,6 +30,7 @@ export class PublicController {
     @InjectRepository(Company) private readonly companies: Repository<Company>,
     @InjectRepository(Contact) private readonly contacts: Repository<Contact>,
     private readonly storage: StorageService,
+    private readonly jobs: JobsService,
   ) {}
 
   private showcaseCache: { at: number; data: unknown } | null = null;
@@ -41,7 +44,7 @@ export class PublicController {
         .createQueryBuilder('p')
         .innerJoin('p.user', 'u')
         .addSelect('CASE WHEN p.photoKey IS NULL THEN 1 ELSE 0 END', 'nophoto')
-        .where('p.isPublic = 1 AND p.score IS NOT NULL AND u.isVerified = 1 AND u.status = :st', { st: 'active' })
+        .where('p.isPublic = 1 AND p.score IS NOT NULL AND u.isVerified = 1 AND u.status = :st AND p.reviewStatus = :rv', { st: 'active', rv: ReviewStatus.APPROVED })
         .orderBy('nophoto', 'ASC')
         .addOrderBy('p.score', 'DESC')
         .addOrderBy('p.lastExamAt', 'DESC')
@@ -51,7 +54,7 @@ export class PublicController {
         .createQueryBuilder('c')
         .innerJoin('c.user', 'u')
         .addSelect('CASE WHEN c.logoKey IS NULL THEN 1 ELSE 0 END', 'nologo')
-        .where('u.isVerified = 1 AND u.status = :st', { st: 'active' })
+        .where('u.isVerified = 1 AND u.status = :st AND c.reviewStatus = :rv', { st: 'active', rv: ReviewStatus.APPROVED })
         .orderBy('nologo', 'ASC')
         .addOrderBy('c.createdAt', 'DESC')
         .take(SHOWCASE_MAX)
@@ -82,12 +85,13 @@ export class PublicController {
   /** Contadores de la portada. */
   @Get('stats')
   async stats() {
-    const [juniorsEvaluated, companies, contactsAccepted] = await Promise.all([
+    const [juniorsEvaluated, companies, contactsAccepted, jobsOpen] = await Promise.all([
       this.profiles.createQueryBuilder('p').where('p.score IS NOT NULL').getCount(),
       this.companies.createQueryBuilder('c').innerJoin('c.user', 'u').where('u.isVerified = 1').getCount(),
       this.contacts.count({ where: { status: ContactStatus.ACCEPTED } }),
+      this.jobs.countOpen(),
     ]);
-    return { juniorsEvaluated, companies, contactsAccepted, announcement: await this.settings.get('site.announcement') };
+    return { juniorsEvaluated, companies, contactsAccepted, jobsOpen, announcement: await this.settings.get('site.announcement') };
   }
 
   @UseGuards(OptionalJwtAuthGuard)

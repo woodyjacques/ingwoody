@@ -1,5 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { Company } from '../../companies/entities/company.entity';
+import { JuniorProfile } from '../../juniors/entities/junior-profile.entity';
 
 export enum PaymentMethod {
   PAYPAL = 'paypal',
@@ -18,13 +19,22 @@ export class CreditOrder {
   @PrimaryGeneratedColumn()
   id: number;
 
+  /** Dueño: empresa o junior (uno de los dos). */
   @Index()
-  @Column()
-  companyId: number;
+  @Column({ type: 'int', nullable: true })
+  companyId: number | null;
 
-  @ManyToOne(() => Company, { onDelete: 'CASCADE' })
+  @ManyToOne(() => Company, { onDelete: 'CASCADE', nullable: true })
   @JoinColumn({ name: 'companyId' })
-  company: Company;
+  company: Company | null;
+
+  @Index()
+  @Column({ type: 'int', nullable: true })
+  juniorId: number | null;
+
+  @ManyToOne(() => JuniorProfile, { onDelete: 'CASCADE', nullable: true })
+  @JoinColumn({ name: 'juniorId' })
+  junior: JuniorProfile | null;
 
   @Column({ type: 'int', nullable: true })
   packageId: number | null;

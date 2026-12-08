@@ -18,6 +18,10 @@ import { CreditsModule } from './credits/credits.module';
 import { ContactsModule } from './contacts/contacts.module';
 import { PublicModule } from './public/public.module';
 import { AdminModule } from './admin/admin.module';
+import { ReviewsModule } from './reviews/reviews.module';
+import { LedgerModule } from './credits/ledger.module';
+import { DuplicatesModule } from './duplicates/duplicates.module';
+import { JobsModule } from './jobs/jobs.module';
 import { PaypalModule } from './credits/paypal.module';
 import { HealthController } from './health.controller';
 
@@ -34,6 +38,10 @@ import { HealthController } from './health.controller';
     StorageModule,
     AiModule,
     SettingsModule,
+    LedgerModule,
+    DuplicatesModule,
+    ReviewsModule,
+    JobsModule,
     PaypalModule,
     JuniorsModule,
     ExamsModule,

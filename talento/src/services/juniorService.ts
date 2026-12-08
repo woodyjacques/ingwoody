@@ -1,4 +1,5 @@
 import api from './api';
+import type { ProfileReview } from './review';
 
 export interface CvSummary { stack: string[]; experienceYears: number | null; experience: string; projects: string[]; education: string; summary: string; suggestions: string[] }
 
@@ -8,6 +9,7 @@ export interface MyProfile {
   cvKey: string | null; cvUrl: string | null; cvSummary: CvSummary | null; speaksSpanish: boolean; isPublic: boolean; viewsCount: number;
   score: number | null; level: string | null; levelLabel: string | null; lastExamAt: string | null;
   createdAt: string; profileComplete: boolean; missing: string[]; storageReady: boolean; aiReady: boolean;
+  review: ProfileReview;
 }
 
 export interface JuniorStats { views: number; companies: number; contacts: number; accepted: number }

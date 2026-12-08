@@ -19,10 +19,10 @@ export default function Talento() {
           </h2>
           <p className="talento__text">{s.text}</p>
           <div className="talento__actions">
-            <a href={`${linkTalento}/registro/junior`} className="btn btn--primary btn--lg" target="_blank" rel="noreferrer">
+            <a href={`${linkTalento}/entrar`} className="btn btn--primary btn--lg" target="_blank" rel="noreferrer">
               {s.cta} <ArrowIcon width={18} height={18} />
             </a>
-            <a href={`${linkTalento}/registro/empresa`} className="btn btn--ghost" target="_blank" rel="noreferrer">
+            <a href={`${linkTalento}/entrar`} className="btn btn--ghost" target="_blank" rel="noreferrer">
               {s.ctaCompany}
             </a>
           </div>

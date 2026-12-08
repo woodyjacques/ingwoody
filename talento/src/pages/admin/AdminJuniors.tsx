@@ -10,23 +10,30 @@ import { Loading } from '../../components/Loading';
 import { DataCard, DataCards, Field as F, Fields } from '../../components/DataCard';
 import { countryLabel } from '../../data/stack';
 import { CONTACT_STATUS_LABEL } from '../../services/contactsService';
+import { ReviewActions, ReviewChip, ReviewFilter, ReviewSummary } from './ReviewControls';
+import type { ReviewStatus } from '../../services/review';
+import { DuplicateActions, DuplicateChip } from './DuplicateControls';
 
 const EXAM_STATUS: Record<string, string> = { in_progress: 'En curso', submitted: 'Enviado', graded: 'Calificado', expired: 'Expirado', failed: 'Error al calificar' };
 
 export function AdminJuniors() {
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
+  const [rv, setRv] = useState<ReviewStatus | ''>('');
   const [data, setData] = useState<Paged<AdminJunior> | null>(null);
   const [del, setDel] = useState<AdminJunior | null>(null);
+  const [adj, setAdj] = useState<AdminJunior | null>(null);
+  const [delta, setDelta] = useState('1');
+  const [note, setNote] = useState('');
   const [confirm, setConfirm] = useState('');
-  const load = () => adminService.juniors(q, page).then(setData).catch((e) => toast.error(errorMessage(e)));
-  useEffect(() => { void load(); }, [q, page]); // eslint-disable-line react-hooks/exhaustive-deps
+  const load = () => adminService.juniors(q, page, rv).then(setData).catch((e) => toast.error(errorMessage(e)));
+  useEffect(() => { void load(); }, [q, page, rv]); // eslint-disable-line react-hooks/exhaustive-deps
   const eliminar = async (j: AdminJunior) => {
     try { const r = await adminService.deleteUser(j.userId); toast.success(r.message); await load(); } catch (e) { toast.error(errorMessage(e)); }
   };
   return (
     <div className="grid gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-3"><div><span className="eyebrow">Admin</span><h1 className="font-head text-3xl font-semibold">Juniors {data ? `(${data.total})` : ''}</h1></div><Input placeholder="Buscar por nombre, correo o slug" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} className="max-w-xs" /></header>
+      <header className="flex flex-wrap items-end justify-between gap-3"><div><span className="eyebrow">Admin</span><h1 className="font-head text-3xl font-semibold">Juniors {data ? `(${data.total})` : ''}</h1></div><div className="flex flex-wrap gap-2"><ReviewFilter value={rv} onChange={(v) => { setRv(v); setPage(1); }} /><Input placeholder="Buscar por nombre, correo o slug" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} className="max-w-xs" /></div></header>
       {!data ? <Loading /> : (
         <>
           {data.items.length === 0 ? <p className="card text-sm text-muted">No hay juniors que coincidan.</p> : (
@@ -39,8 +46,12 @@ export function AdminJuniors() {
                   badges={<>
                     {j.status === 'suspended' ? <span className="chip chip--danger">Suspendido</span> : j.isVerified ? <span className="chip chip--ok">Verificado</span> : <span className="chip chip--sand">Sin verificar</span>}
                     {!j.isPublic && <span className="chip chip--muted">Oculto</span>}
+                    <ReviewChip review={j.review} />
+                    <DuplicateChip duplicates={j.duplicates} />
                   </>}
                   actions={<>
+                    <ReviewActions compact review={j.review} decide={(s, n) => adminService.reviewJunior(j.id, s, n)} rerun={() => adminService.rerunJuniorReview(j.id)} onChanged={load} />
+                    <button className="btn btn--soft btn--sm" onClick={() => { setAdj(j); setDelta('1'); setNote(''); }}>Créditos</button>
                     <Link to={`/admin/juniors/${j.id}`} className="btn btn--soft btn--icon" title="Ver ficha" aria-label={`Ver ficha de ${j.fullName}`}><Eye size={17} /></Link>
                     <button className="btn btn--danger btn--icon" title="Eliminar cuenta" aria-label={`Eliminar a ${j.fullName}`} onClick={() => { setConfirm(''); setDel(j); }}><Trash2 size={17} /></button>
                   </>}
@@ -49,10 +60,12 @@ export function AdminJuniors() {
                   <Fields>
                     <F label="País">{countryLabel(j.country)}</F>
                     <F label="Registro">{fmtDate(j.createdAt)}</F>
+                    <F label="Créditos"><span className="font-head text-2xl">{j.credits}</span>{!j.welcomeCreditsAt && j.isVerified && <span className="block text-xs text-muted">sin bienvenida</span>}</F>
                     <F label="Vistas">{j.viewsCount}</F>
                     <F label="Último examen">{j.lastExamAt ? fmtDate(j.lastExamAt) : 'Sin examen'}</F>
                     <F label="Stack" wide>{j.stack?.length ? <StackChips items={j.stack} max={5} /> : 'Sin definir'}</F>
                   </Fields>
+                  {j.duplicates.length > 0 && <div className="mt-3"><DuplicateActions userId={j.userId} duplicates={j.duplicates} onChanged={load} /></div>}
                 </DataCard>
               ))}
             </DataCards>
@@ -60,6 +73,11 @@ export function AdminJuniors() {
           <Pagination page={data.page} pages={data.pages} onChange={setPage} />
         </>
       )}
+      <Modal open={Boolean(adj)} onClose={() => setAdj(null)} title={`Ajustar créditos · ${adj?.fullName}`}>
+        <p className="text-sm text-ink-2">Saldo actual: <strong>{adj?.credits}</strong>. Usa un número negativo para restar.</p>
+        <div className="mt-3 grid gap-3"><Field label="Cambio"><Input type="number" value={delta} onChange={(e) => setDelta(e.target.value)} /></Field><Field label="Nota (la verá el junior en sus movimientos)"><Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ej.: cortesía de lanzamiento" /></Field></div>
+        <div className="mt-4 flex justify-end gap-2"><button className="btn btn--ghost" onClick={() => setAdj(null)}>Cancelar</button><button className="btn btn--primary" disabled={!Number(delta) || note.trim().length < 3} onClick={async () => { const j = adj!; setAdj(null); try { await adminService.adjustJuniorCredits(j.id, Number(delta), note); toast.success('Créditos ajustados'); await load(); } catch (e) { toast.error(errorMessage(e)); } }}>Aplicar</button></div>
+      </Modal>
       <Modal open={!!del} onClose={() => setDel(null)} title="Eliminar cuenta">
         {del && (<>
           <p className="text-sm text-ink-2">Se borrará para siempre la cuenta de <strong>{del.fullName}</strong> ({del.email}): perfil, exámenes, contactos, archivos y estadísticas. Esta acción no se puede deshacer.</p>
@@ -95,16 +113,19 @@ export function AdminJuniorDetail() {
         <div>
           <h1 className="font-head text-3xl font-semibold">{d.fullName}</h1>
           <p className="text-sm text-muted">{d.user.email} · {d.country} · registrado {fmtDate(d.createdAt)} · {d.viewsCount} vistas</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2"><Score score={d.score} /><Level level={d.level} />{suspended && <span className="chip bg-danger-soft text-danger">Suspendido: {d.user.suspendedReason}</span>}{!d.user.isVerified && <span className="chip chip--sand">Correo sin verificar</span>}{!d.isPublic && <span className="chip">Perfil oculto</span>}</div>
+          <div className="mt-2 flex flex-wrap items-center gap-2"><Score score={d.score} /><Level level={d.level} />{suspended && <span className="chip bg-danger-soft text-danger">Suspendido: {d.user.suspendedReason}</span>}{!d.user.isVerified && <span className="chip chip--sand">Correo sin verificar</span>}{!d.isPublic && <span className="chip">Perfil oculto</span>}{d.review && <ReviewChip review={d.review} />}<DuplicateChip duplicates={d.duplicates || []} /><span className="chip chip--sand">{d.credits} crédito{d.credits === 1 ? '' : 's'}</span></div>
           <div className="mt-3"><StackChips items={d.stack || []} max={20} /></div>
           <div className="mt-2 flex flex-wrap gap-2 text-sm">{d.githubUrl && <a className="font-bold text-forest" href={d.githubUrl} target="_blank" rel="noreferrer">GitHub</a>}{d.linkedinUrl && <a className="font-bold text-forest" href={d.linkedinUrl} target="_blank" rel="noreferrer">LinkedIn</a>}{d.cvUrl && <a className="font-bold text-forest" href={d.cvUrl} target="_blank" rel="noreferrer">CV</a>}<Link className="font-bold text-forest" to={`/u/${d.slug}`}>Perfil público</Link></div>
         </div>
         <div className="flex w-full flex-wrap gap-2 lg:w-auto">
+          {d.review && <ReviewActions compact review={d.review} decide={(s, n) => adminService.reviewJunior(d.id, s, n)} rerun={() => adminService.rerunJuniorReview(d.id)} onChanged={load} />}
           {!d.user.isVerified && <button className="btn btn--soft btn--sm flex-1" onClick={() => act(() => adminService.verify(d.user.id), 'Correo marcado como verificado')}>Verificar correo</button>}
           {suspended ? <button className="btn btn--ghost btn--sm flex-1" onClick={() => act(() => adminService.suspend(d.user.id, false), 'Cuenta reactivada')}>Reactivar</button> : <button className="btn btn--danger btn--sm flex-1" onClick={() => setSusp(true)}>Suspender</button>}
           <button className="btn btn--ghost btn--sm flex-1 text-danger" onClick={() => { setConfirm(''); setDel(true); }}>Eliminar cuenta</button>
         </div>
       </header>
+      {d.duplicates?.length > 0 && <DuplicateActions userId={d.user.id} duplicates={d.duplicates} onChanged={load} />}
+      {d.review && <ReviewSummary review={d.review} />}
       {d.bio && <p className="card text-ink-2">{d.bio}</p>}
       <ExamPolicyCard d={d} onChanged={load} />
       <section className="card card--pad-lg">

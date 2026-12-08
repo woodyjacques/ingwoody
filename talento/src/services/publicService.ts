@@ -12,7 +12,7 @@ export interface PublicJunior {
   saved?: boolean; contactStatus?: string | null;
 }
 
-export interface PublicStats { juniorsEvaluated: number; companies: number; contactsAccepted: number; announcement: string }
+export interface PublicStats { juniorsEvaluated: number; companies: number; contactsAccepted: number; jobsOpen: number; announcement: string }
 
 const publicService = {
   async stats(): Promise<PublicStats> { return (await api.get('/public/stats')).data; },

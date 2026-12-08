@@ -10,6 +10,7 @@ import { JuniorProfile, levelFromScore } from '../juniors/entities/junior-profil
 import { JuniorsService } from '../juniors/juniors.service';
 import { AiService } from '../ai/ai.service';
 import { EmailService } from '../email/email.service';
+import { ProfileReviewService } from '../reviews/profile-review.service';
 import { SettingsService } from '../settings/settings.service';
 import { AnswerDto } from './dto/answer.dto';
 import { EXAM_OPTIONS, EXAM_QUESTIONS, EXAM_TOPICS, QUESTIONS_SCHEMA, QUESTIONS_SYSTEM, questionsUser } from './exam-prompts';
@@ -52,6 +53,7 @@ export class ExamsService {
     private readonly juniors: JuniorsService,
     private readonly ai: AiService,
     private readonly email: EmailService,
+    private readonly reviews: ProfileReviewService,
     readonly settings: SettingsService,
   ) {}
 
@@ -421,6 +423,7 @@ export class ExamsService {
     p.lastExamAt = exam.submittedAt;
     p.examRetakeAt = null; // la excepción puntual se consume al presentar
     await this.profiles.save(p);
+    this.reviews.queueJunior(p.id);
 
     this.email.sendExamResult(p.user.email, p.fullName, exam.score!, exam.level!, exam.feedback || '', p.slug).catch((e) => this.logger.warn(`Correo de resultado no enviado: ${e?.message}`));
     return this.result(userId, examId);

@@ -9,7 +9,7 @@ export interface SessionUser {
   status: 'active' | 'suspended';
   isVerified: boolean;
   createdAt: string;
-  junior: { id: number; fullName: string; slug: string; photoKey: string | null; score: number | null; level: string | null; isPublic: boolean; profileComplete: boolean } | null;
+  junior: { id: number; fullName: string; slug: string; photoKey: string | null; score: number | null; level: string | null; isPublic: boolean; profileComplete: boolean; credits: number } | null;
   company: { id: number; name: string; credits: number; logoUrl: string | null } | null;
 }
 

@@ -10,10 +10,14 @@ import { fmtDate, fmtMoney } from '../../components/ui';
 import { Loading } from '../../components/Loading';
 
 const STATUS: Record<string, string> = { pending: 'Pago pendiente', paid: 'Pagada', cancelled: 'Cancelada' };
-const REASON: Record<string, string> = { purchase: 'Compra', contact: 'Contacto', refund: 'Devolución', admin: 'Ajuste' };
+const REASON: Record<string, string> = { purchase: 'Compra', contact: 'Contacto', application: 'Postulación', refund: 'Devolución', admin: 'Ajuste', welcome: 'Bienvenida' };
 
-export function CompanyCredits() {
+/** Créditos: la misma pantalla para empresas (contactar) y juniors (postularse). */
+export function CreditsPage({ kind }: { kind: 'company' | 'junior' }) {
   const { user, refresh } = useAuth();
+  const isJunior = kind === 'junior';
+  const balance = (isJunior ? user?.junior?.credits : user?.company?.credits) ?? 0;
+  const unit = isJunior ? 'postulación' : 'contacto';
   const [data, setData] = useState<PackagesResponse | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [tx, setTx] = useState<Transaction[]>([]);
@@ -22,7 +26,7 @@ export function CompanyCredits() {
   const [params, setParams] = useSearchParams();
 
   const load = async () => {
-    const [d, o, t] = await Promise.all([creditsService.packages(), creditsService.orders(), creditsService.transactions()]);
+    const [d, o, t] = await Promise.all([creditsService.packages(kind), creditsService.orders(), creditsService.transactions()]);
     setData(d); setOrders(o); setTx(t);
   };
   useEffect(() => { load().catch((e) => toast.error(errorMessage(e))); }, []);
@@ -57,7 +61,7 @@ export function CompanyCredits() {
   return (
     <div className="grid gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div><span className="eyebrow"><Coins size={14} /> Créditos</span><h1 className="font-head text-3xl font-semibold">Tienes {user?.company?.credits ?? 0} crédito{user?.company?.credits === 1 ? '' : 's'}</h1><p className="lead">1 crédito = 1 contacto. No vencen. Si el candidato no responde en 48 h, se devuelve.</p></div>
+        <div><span className="eyebrow"><Coins size={14} /> Créditos</span><h1 className="font-head text-3xl font-semibold">Tienes {balance} crédito{balance === 1 ? '' : 's'}</h1><p className="lead">1 crédito = 1 {unit}. No vencen. {isJunior ? 'Si la empresa no responde a tu postulación en el plazo, se te devuelve.' : 'Si el candidato no responde en 48 h, se devuelve.'}</p></div>
       </header>
 
       <nav className="tabs" aria-label="Secciones de créditos">
@@ -73,11 +77,12 @@ export function CompanyCredits() {
             {p.sortOrder === 2 && <span className="chip chip--on mb-2 self-start">Más elegido</span>}
             <p className="font-head text-2xl font-semibold">{p.name}</p>
             <p className="mt-1 font-head text-4xl font-semibold text-forest">{fmtMoney(p.priceUsd)}</p>
-            <p className="text-sm text-muted">{fmtMoney(p.priceUsd / p.credits)} por contacto</p>
+            <p className="text-sm text-muted">{fmtMoney(p.priceUsd / p.credits)} por {unit}</p>
             <div className="mt-auto pt-4"><button className="btn btn--primary btn--sm w-full" onClick={() => buy(p.id)} disabled={busy !== null || !data.paypal.enabled}><ShoppingCart size={16} /> {busy === p.id ? 'Abriendo PayPal…' : 'Comprar'}</button></div>
           </div>
         ))}
       </div>
+      {data.welcomeCredits > 0 && <p className="-mt-3 text-sm text-muted">Al confirmar el correo, cada cuenta nueva recibe {data.welcomeCredits} créditos de regalo (una sola vez).</p>}
       <p className="-mt-3 flex items-center gap-2 text-sm text-muted"><CreditCard size={16} /> {data.paypal.enabled ? `Pago seguro con PayPal o tarjeta${data.paypal.mode === 'sandbox' ? ' (modo pruebas)' : ''}. Los créditos se activan al instante.` : 'Los pagos no están disponibles por ahora.'}</p>
       </>}
 
@@ -103,3 +108,6 @@ export function CompanyCredits() {
     </div>
   );
 }
+
+export function CompanyCredits() { return <CreditsPage kind="company" />; }
+export function JuniorCredits() { return <CreditsPage kind="junior" />; }

@@ -53,6 +53,23 @@ export class User {
   @Column({ type: 'datetime', nullable: true })
   lastLoginAt: Date | null;
 
+  /** Huella de la IP con la que se registró (para detectar cuentas repetidas). */
+  @Index()
+  @Column({ type: 'varchar', length: 64, nullable: true, select: false })
+  signupIpHash: string | null;
+
+  /** Cuándo recibió los créditos de bienvenida (null = todavía no). */
+  @Column({ type: 'datetime', nullable: true })
+  welcomeCreditsAt: Date | null;
+
+  /** Señales de cuenta duplicada (texto para el admin). null = ninguna. */
+  @Column({ type: 'simple-json', nullable: true })
+  duplicateFlags: string[] | null;
+
+  /** El admin revisó y descartó la alerta de duplicado: no se vuelve a comprobar. */
+  @Column({ type: 'datetime', nullable: true })
+  duplicateClearedAt: Date | null;
+
   @OneToOne(() => JuniorProfile, (p) => p.user)
   junior?: JuniorProfile | null;
 

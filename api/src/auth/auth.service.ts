@@ -9,8 +9,12 @@ import { JuniorProfile } from '../juniors/entities/junior-profile.entity';
 import { Company } from '../companies/entities/company.entity';
 import { StorageService } from '../storage/storage.service';
 import { EmailService } from '../email/email.service';
+import { ProfileReviewService } from '../reviews/profile-review.service';
+import { DuplicatesService, hashIp } from '../duplicates/duplicates.service';
+import { LedgerService } from '../credits/ledger.service';
 import { RegisterCompanyDto, RegisterJuniorDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { URL_FRONTEND } from '../url';
 import { addHours, ageFrom, randomSuffix, randomToken, slugify } from '../common/utils/text';
 
 const VERIFICATION_HOURS = 48;
@@ -32,12 +36,16 @@ export class AuthService {
     private readonly email: EmailService,
     private readonly dataSource: DataSource,
     @InjectRepository(JuniorProfile) private readonly juniors: Repository<JuniorProfile>,
+    @InjectRepository(Company) private readonly companiesRepo: Repository<Company>,
     private readonly storage: StorageService,
+    private readonly reviews: ProfileReviewService,
+    private readonly duplicates: DuplicatesService,
+    private readonly ledger: LedgerService,
   ) {}
 
   // ───────────── Registro ─────────────
 
-  async registerJunior(dto: RegisterJuniorDto) {
+  async registerJunior(dto: RegisterJuniorDto, ip?: string) {
     if (ageFrom(dto.birthDate) < 18) throw new BadRequestException('Debes ser mayor de 18 años para crear un perfil');
     await this.ensureEmailFree(dto.email);
 
@@ -47,6 +55,7 @@ export class AuthService {
         email: dto.email,
         passwordHash: await bcrypt.hash(dto.password, 10),
         role: UserRole.JUNIOR,
+        signupIpHash: hashIp(ip),
         verificationToken: token,
         verificationExpires: addHours(new Date(), VERIFICATION_HOURS),
       });
@@ -68,7 +77,7 @@ export class AuthService {
     return { ok: true, message: 'Te enviamos un correo para confirmar tu cuenta' };
   }
 
-  async registerCompany(dto: RegisterCompanyDto) {
+  async registerCompany(dto: RegisterCompanyDto, ip?: string) {
     await this.ensureEmailFree(dto.email);
     const token = randomToken();
     await this.dataSource.transaction(async (m) => {
@@ -76,6 +85,7 @@ export class AuthService {
         email: dto.email,
         passwordHash: await bcrypt.hash(dto.password, 10),
         role: UserRole.COMPANY,
+        signupIpHash: hashIp(ip),
         verificationToken: token,
         verificationExpires: addHours(new Date(), VERIFICATION_HOURS),
       });
@@ -120,8 +130,22 @@ export class AuthService {
     }
     await this.users.update(user.id, { isVerified: true, verificationToken: null, verificationExpires: null });
     const fresh = await this.users.getOrFail(user.id);
+    // Créditos de bienvenida, salvo que la cuenta parezca repetida: entonces el admin decide.
+    let welcome = 0;
+    try {
+      const flags = await this.duplicates.refresh(fresh.id);
+      if (flags.length) {
+        void this.email.notifyAdmin(`Posible cuenta duplicada: ${fresh.email}`, ['La cuenta confirmó su correo pero coincide con otra. No recibió créditos de bienvenida y su perfil queda en revisión manual.', ...flags.map((f) => `• ${f}`)], [{ label: 'Revisar en el admin', url: `${URL_FRONTEND}/admin/${fresh.role === UserRole.JUNIOR ? 'juniors' : 'empresas'}` }]).catch(() => undefined);
+      } else {
+        welcome = await this.ledger.grantWelcome(fresh);
+      }
+    } catch (e: any) {
+      this.logger.error(`Bienvenida/duplicados de #${fresh.id}: ${e?.message}`);
+    }
+    // La empresa se revisa con IA en cuanto confirma el correo (el junior, cuando complete el perfil).
+    if (fresh.role === UserRole.COMPANY) this.companiesRepo.findOne({ where: { userId: fresh.id } }).then((c) => c && this.reviews.queueCompany(c.id)).catch(() => undefined);
     // Sin esperar al SMTP: la respuesta debe ser inmediata para que el navegador no la confunda con un reintento fallido.
-    void this.email.sendWelcome(fresh).catch((e) => this.logger.warn(`Bienvenida no enviada: ${e.message}`));
+    void this.email.sendWelcome(fresh, welcome).catch((e) => this.logger.warn(`Bienvenida no enviada: ${e.message}`));
     return this.issueSession(fresh);
   }
 
@@ -219,6 +243,7 @@ export class AuthService {
             level: user.junior.level,
             isPublic: user.junior.isPublic,
             profileComplete: user.junior.isComplete(),
+            credits: user.junior.credits,
           }
         : null,
       company: user.company

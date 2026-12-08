@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Resend } from 'resend';
 import * as nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
+import { escapeHtml } from '../common/utils/text';
 import { layout, Button } from './templates';
 import { SettingsService } from '../settings/settings.service';
 import { URL_FRONTEND } from '../url';
@@ -190,11 +191,13 @@ export class EmailService {
     return this.send(to, subject, html);
   }
 
-  async sendWelcome(user: User) {
+  async sendWelcome(user: User, welcomeCredits = 0) {
     const subject = await this.settings.get('email.welcome.subject');
     const isJunior = user.role === UserRole.JUNIOR;
     const text = await this.settings.get(isJunior ? 'email.welcome.junior' : 'email.welcome.company');
-    const html = await this.base(subject, [text], {
+    const lines = [text];
+    if (welcomeCredits > 0) lines.push(`Te regalamos ${welcomeCredits} crédito${welcomeCredits === 1 ? '' : 's'} de bienvenida para ${isJunior ? 'postularte a vacantes' : 'contactar candidatos'}. No vencen.`);
+    const html = await this.base(subject, lines, {
       buttons: [{ label: isJunior ? 'Completar mi perfil' : 'Buscar talento', url: `${URL_FRONTEND}/${isJunior ? 'junior' : 'empresa'}` }],
     });
     return this.send(user.email, subject, html);
@@ -225,6 +228,70 @@ export class EmailService {
         { label: 'Ver mi perfil público', url: `${URL_FRONTEND}/u/${slug}` },
         { label: 'Ver detalle por pregunta', url: `${URL_FRONTEND}/junior/examen`, variant: 'ghost' },
       ],
+    });
+    return this.send(to, subject, html);
+  }
+
+  // ───────────── Revisión de perfil ─────────────
+
+  /** Resultado de la revisión (IA o admin) para un junior o una empresa. */
+  async sendReviewResult(to: string, name: string, kind: 'junior' | 'company', approved: boolean, reason: string, issues: string[]) {
+    const subject = await this.settings.get(approved ? 'email.review.approved.subject' : 'email.review.rejected.subject');
+    const panel = `${URL_FRONTEND}/${kind === 'junior' ? 'junior' : 'empresa'}`;
+    const paragraphs = approved
+      ? [kind === 'junior' ? 'Revisamos tu perfil y ya está publicado: las empresas pueden encontrarte y contactarte.' : 'Revisamos los datos de tu empresa y ya está aprobada: puedes buscar candidatos y contactarlos.', ...(reason ? [reason] : [])]
+      : ['Revisamos tu perfil y todavía no podemos publicarlo.', ...(reason ? [reason] : []), ...(issues.length ? [`<html><strong>Qué cambiar:</strong><ul style="margin:8px 0 0;padding-left:20px">${issues.map((i) => `<li>${i.replace(/</g, '&lt;')}</li>`).join('')}</ul>`] : []), 'Corrige esos puntos y guarda: lo revisamos de nuevo en unos minutos.'];
+    const html = await this.base(approved ? 'Perfil aprobado' : 'Tu perfil necesita ajustes', paragraphs, {
+      greeting: `Hola, ${name}:`,
+      buttons: [{ label: approved ? 'Ir a mi panel' : 'Corregir mi perfil', url: approved ? panel : `${panel}/perfil` }],
+    });
+    return this.send(to, subject, html);
+  }
+
+  /** Resultado de la revisión de una vacante (va a la persona de contacto de la empresa). */
+  async sendJobReviewResult(to: string, name: string, title: string, approved: boolean, reason: string, issues: string[]) {
+    const subject = await this.settings.render(approved ? 'email.job.approved.subject' : 'email.job.rejected.subject', { title });
+    const paragraphs = approved
+      ? [`Revisamos la vacante «${title}» y ya está publicada: los juniors pueden verla y postularse.`, ...(reason ? [reason] : [])]
+      : [`Revisamos la vacante «${title}» y todavía no podemos publicarla.`, ...(reason ? [reason] : []), ...(issues.length ? [`<html><strong>Qué cambiar:</strong><ul style="margin:8px 0 0;padding-left:20px">${issues.map((i) => `<li>${i.replace(/</g, '&lt;')}</li>`).join('')}</ul>`] : []), 'Edita la vacante y guarda: la revisamos de nuevo en unos minutos.'];
+    const html = await this.base(approved ? 'Vacante publicada' : 'Tu vacante necesita ajustes', paragraphs, { greeting: `Hola, ${name}:`, buttons: [{ label: 'Ver mis vacantes', url: `${URL_FRONTEND}/empresa/vacantes` }] });
+    return this.send(to, subject, html);
+  }
+
+  // ───────────── Postulaciones ─────────────
+
+  async sendApplicationReceived(to: string, contactName: string, juniorName: string, jobTitle: string, message: string, jobId: number) {
+    const subject = await this.settings.render('email.application.subject', { name: juniorName, title: jobTitle });
+    const html = await this.base(subject, [`${juniorName} se postuló a tu vacante «${jobTitle}». Este es su mensaje:`, 'Si te interesa, acepta la postulación (cuesta 1 crédito) y recibirás su correo para coordinar una entrevista.'], {
+      greeting: `Hola, ${contactName}:`,
+      quote: message,
+      buttons: [{ label: 'Ver postulaciones', url: `${URL_FRONTEND}/empresa/vacantes/${jobId}` }],
+    });
+    return this.send(to, subject, html);
+  }
+
+  async sendApplicationAccepted(to: string, juniorName: string, companyName: string, jobTitle: string, companyEmail: string) {
+    const subject = await this.settings.render('email.application.accepted.subject', { company: companyName });
+    const html = await this.base(subject, [`${companyName} aceptó tu postulación a «${jobTitle}» y recibió tu correo para escribirte.`, `<html>Si quieres adelantarte, su correo de contacto es <a href="mailto:${escapeHtml(companyEmail)}">${escapeHtml(companyEmail)}</a>.`], {
+      greeting: `Hola, ${juniorName}:`,
+      buttons: [{ label: 'Ver mis postulaciones', url: `${URL_FRONTEND}/junior/postulaciones` }],
+    });
+    return this.send(to, subject, html);
+  }
+
+  async sendApplicationExpired(to: string, juniorName: string, companyName: string, jobTitle: string, balance: number) {
+    const subject = await this.settings.render('email.application.expired.subject', { company: companyName });
+    const html = await this.base(subject, [
+      `${companyName} no respondió a tu postulación a «${jobTitle}» en el plazo, así que la cerramos y te devolvimos el crédito. Ahora tienes ${balance} crédito${balance === 1 ? '' : 's'}.`,
+    ], { greeting: `Hola, ${juniorName}:`, buttons: [{ label: 'Ver más vacantes', url: `${URL_FRONTEND}/vacantes` }] });
+    return this.send(to, subject, html);
+  }
+
+  async sendApplicationRejected(to: string, juniorName: string, companyName: string, jobTitle: string) {
+    const subject = await this.settings.render('email.application.rejected.subject', { company: companyName });
+    const html = await this.base(subject, [`${companyName} cerró tu postulación a «${jobTitle}» por esta vez. Gracias por postularte: sigue atento a nuevas vacantes en Talento.`], {
+      greeting: `Hola, ${juniorName}:`,
+      buttons: [{ label: 'Ver vacantes', url: `${URL_FRONTEND}/vacantes` }],
     });
     return this.send(to, subject, html);
   }
@@ -309,12 +376,12 @@ export class EmailService {
 
   // ───────────── Créditos ─────────────
 
-  async sendOrderPaid(companyEmail: string, companyContact: string, credits: number, balance: number) {
+  async sendOrderPaid(to: string, name: string, credits: number, balance: number, path = '/empresa/buscar') {
     const subject = await this.settings.render('email.order.paid.subject', { credits });
     const html = await this.base('Créditos activados', [
       `Confirmamos tu pago. Agregamos ${credits} crédito${credits === 1 ? '' : 's'} a tu cuenta; ahora tienes ${balance} en total. Los créditos no vencen.`,
-    ], { greeting: `Hola, ${companyContact}:`, buttons: [{ label: 'Buscar talento', url: `${URL_FRONTEND}/empresa/buscar` }] });
-    return this.send(companyEmail, subject, html);
+    ], { greeting: `Hola, ${name}:`, buttons: [{ label: path.startsWith('/empresa') ? 'Buscar talento' : 'Ver vacantes', url: `${URL_FRONTEND}${path}` }] });
+    return this.send(to, subject, html);
   }
 
   async notifyAdmin(subject: string, lines: string[], buttons: Button[] = []) {

@@ -10,7 +10,10 @@ import { CreditsService } from '../credits/credits.service';
 import { ContactsService } from '../contacts/contacts.service';
 import { SettingsService } from '../settings/settings.service';
 import { AiService } from '../ai/ai.service';
-import { AdjustCreditsDto, ExamPolicyDto, ListQueryDto, NoteDto, PackagesDto, SettingDto, SuspendDto } from './dto/admin.dto';
+import { AdjustCreditsDto, ExamPolicyDto, ListQueryDto, NoteDto, PackagesDto, ReviewDecisionDto, SettingDto, SuspendDto } from './dto/admin.dto';
+import { ProfileReviewService } from '../reviews/profile-review.service';
+import { JobsService } from '../jobs/jobs.service';
+import { ReviewStatus } from '../reviews/review.types';
 
 @ApiTags('admin')
 @ApiBearerAuth()
@@ -24,18 +27,34 @@ export class AdminController {
     private readonly contacts: ContactsService,
     private readonly settings: SettingsService,
     private readonly ai: AiService,
+    private readonly reviews: ProfileReviewService,
+    private readonly jobs: JobsService,
   ) {}
 
   @Get('metrics') metrics() { return this.admin.metrics(); }
   @Get('ai') aiStats() { return this.ai.stats(); }
 
-  @Get('juniors') juniors(@Query() q: ListQueryDto) { return this.admin.listJuniors(q.q, Math.max(1, Number(q.page) || 1)); }
+  @Get('juniors') juniors(@Query() q: ListQueryDto) { return this.admin.listJuniors(q.q, Math.max(1, Number(q.page) || 1), q.status); }
   @Get('juniors/:id') junior(@Param('id', ParseIntPipe) id: number) { return this.admin.juniorDetail(id); }
   @Post('juniors/:id/allow-retake') allowRetake(@Param('id', ParseIntPipe) id: number) { return this.admin.allowRetake(id); }
   @Patch('juniors/:id/exam-policy') examPolicy(@Param('id', ParseIntPipe) id: number, @Body() dto: ExamPolicyDto) { return this.admin.setExamPolicy(id, dto); }
+  @Patch('juniors/:id/review') reviewJunior(@Param('id', ParseIntPipe) id: number, @Body() dto: ReviewDecisionDto) { return this.reviews.setJunior(id, dto.status as ReviewStatus.APPROVED | ReviewStatus.REJECTED, dto.note); }
+  @Post('juniors/:id/review/run') rerunJunior(@Param('id', ParseIntPipe) id: number) { return this.reviews.reviewJuniorById(id, true); }
 
-  @Get('companies') companies(@Query() q: ListQueryDto) { return this.admin.listCompanies(q.q, Math.max(1, Number(q.page) || 1)); }
-  @Post('companies/:id/credits') adjust(@GetUser() admin: User, @Param('id', ParseIntPipe) id: number, @Body() dto: AdjustCreditsDto) { return this.credits.adminAdjust(id, dto.delta, dto.note, admin.id); }
+  @Get('companies') companies(@Query() q: ListQueryDto) { return this.admin.listCompanies(q.q, Math.max(1, Number(q.page) || 1), q.status); }
+  @Patch('companies/:id/review') reviewCompany(@Param('id', ParseIntPipe) id: number, @Body() dto: ReviewDecisionDto) { return this.reviews.setCompany(id, dto.status as ReviewStatus.APPROVED | ReviewStatus.REJECTED, dto.note); }
+  @Post('companies/:id/review/run') rerunCompany(@Param('id', ParseIntPipe) id: number) { return this.reviews.reviewCompanyById(id, true); }
+  @Post('companies/:id/credits') adjust(@GetUser() admin: User, @Param('id', ParseIntPipe) id: number, @Body() dto: AdjustCreditsDto) { return this.credits.adminAdjust({ companyId: id }, dto.delta, dto.note, admin.id); }
+  @Post('juniors/:id/credits') adjustJunior(@GetUser() admin: User, @Param('id', ParseIntPipe) id: number, @Body() dto: AdjustCreditsDto) { return this.credits.adminAdjust({ juniorId: id }, dto.delta, dto.note, admin.id); }
+
+  /** Cuentas repetidas: volver a comprobar, o descartar la alerta (regala la bienvenida y manda el perfil a revisión). */
+  @Post('users/:id/duplicates/check') checkDuplicates(@Param('id', ParseIntPipe) id: number) { return this.admin.checkDuplicates(id); }
+  @Post('users/:id/duplicates/clear') clearDuplicates(@Param('id', ParseIntPipe) id: number) { return this.admin.clearDuplicates(id); }
+
+  @Get('jobs') jobsList(@Query() q: ListQueryDto) { return this.jobs.adminList(q.status, Math.max(1, Number(q.page) || 1)); }
+  @Patch('jobs/:id/review') reviewJob(@Param('id', ParseIntPipe) id: number, @Body() dto: ReviewDecisionDto) { return this.reviews.setJob(id, dto.status as ReviewStatus.APPROVED | ReviewStatus.REJECTED, dto.note); }
+  @Post('jobs/:id/review/run') rerunJob(@Param('id', ParseIntPipe) id: number) { return this.reviews.reviewJobById(id, true); }
+  @Delete('jobs/:id') removeJob(@Param('id', ParseIntPipe) id: number) { return this.jobs.adminRemove(id); }
 
   @Get('exams') exams(@Query() q: ListQueryDto) { return this.admin.listExams(q.status, Math.max(1, Number(q.page) || 1)); }
   @Get('exams/:id') exam(@Param('id', ParseIntPipe) id: number) { return this.admin.examDetail(id); }

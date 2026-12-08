@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Ip, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
@@ -15,14 +15,14 @@ export class AuthController {
 
   @Throttle({ default: { ttl: 3_600_000, limit: 10 } })
   @Post('register/junior')
-  registerJunior(@Body() dto: RegisterJuniorDto) {
-    return this.auth.registerJunior(dto);
+  registerJunior(@Body() dto: RegisterJuniorDto, @Ip() ip: string) {
+    return this.auth.registerJunior(dto, ip);
   }
 
   @Throttle({ default: { ttl: 3_600_000, limit: 10 } })
   @Post('register/company')
-  registerCompany(@Body() dto: RegisterCompanyDto) {
-    return this.auth.registerCompany(dto);
+  registerCompany(@Body() dto: RegisterCompanyDto, @Ip() ip: string) {
+    return this.auth.registerCompany(dto, ip);
   }
 
   @Throttle({ default: { ttl: 900_000, limit: 15 } })

@@ -23,6 +23,16 @@ export const SETTING_DEFAULTS: Record<string, { label: string; value: string; mu
   'email.zerocredits.subject': { label: 'Asunto · 0 créditos', value: 'Te quedaste sin créditos: 3 candidatos nuevos para ti' },
   'email.order.paid.subject': { label: 'Asunto · créditos activados', value: 'Créditos activados: {credits} contactos disponibles' },
   'email.exam.subject': { label: 'Asunto · resultado del examen', value: 'Tu resultado en Talento: {score}/100' },
+  'email.review.approved.subject': { label: 'Asunto · perfil aprobado', value: 'Tu perfil en Talento fue aprobado' },
+  'email.review.rejected.subject': { label: 'Asunto · perfil con ajustes pendientes', value: 'Tu perfil en Talento necesita ajustes' },
+  'credits.welcomePackage': { label: 'Créditos de bienvenida: número del paquete que se regala al verificar el correo (1-3; 0 = no regalar)', value: '3', number: true },
+  'jobs.responseDays': { label: 'Vacantes · días que tiene la empresa para responder una postulación antes de devolver el crédito', value: '7', number: true },
+  'email.application.expired.subject': { label: 'Asunto · postulación sin respuesta', value: '{company} no respondió a tu postulación: te devolvimos el crédito' },
+  'email.job.approved.subject': { label: 'Asunto · vacante aprobada', value: 'Tu vacante «{title}» ya está publicada' },
+  'email.job.rejected.subject': { label: 'Asunto · vacante con ajustes pendientes', value: 'Tu vacante «{title}» necesita ajustes' },
+  'email.application.subject': { label: 'Asunto · nueva postulación (a la empresa)', value: '{name} se postuló a «{title}»' },
+  'email.application.accepted.subject': { label: 'Asunto · postulación aceptada (al junior)', value: '¡{company} aceptó tu postulación!' },
+  'email.application.rejected.subject': { label: 'Asunto · postulación no seleccionada (al junior)', value: '{company} cerró tu postulación' },
   'contact.autoreply': { label: 'Texto que ve la empresa al enviar un contacto', value: 'Enviamos tu mensaje. Si el junior no responde en 48 horas, te devolvemos el crédito automáticamente.', multiline: true },
 };
 
