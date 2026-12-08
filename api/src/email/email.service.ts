@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Resend } from 'resend';
+import * as nodemailer from 'nodemailer';
+import type { Transporter } from 'nodemailer';
 import { layout, Button } from './templates';
 import { SettingsService } from '../settings/settings.service';
 import { URL_FRONTEND } from '../url';
@@ -15,54 +17,154 @@ export interface CandidateCard {
   level: JuniorLevel | null;
 }
 
+type MailProvider = 'gmail' | 'resend';
+
+/** Estado de un proveedor: cuántos correos lleva hoy/este mes y hasta cuándo está agotado. */
+interface ProviderState {
+  from: string;
+  dailyLimit: number;
+  monthlyLimit: number;
+  day: string; sentToday: number;
+  month: string; sentMonth: number;
+  blockedUntil: number; // epoch ms; 0 = disponible
+}
+
+const DAY_MS = 24 * 60 * 60_000;
+const num = (v: string | undefined, fallback: number) => {
+  const n = Number((v ?? '').trim());
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+};
+const utcDay = () => new Date().toISOString().slice(0, 10);
+const utcMonth = () => utcDay().slice(0, 7);
+const nextUtcDay = () => { const d = new Date(); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1); };
+const nextUtcMonth = () => { const d = new Date(); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); };
+
 /**
- * Correos transaccionales con Resend. Si no hay RESEND_API_KEY, los correos se registran en el log
- * (con el enlace) para poder probar el flujo en local sin enviar nada.
+ * Correos transaccionales. Dos proveedores gratuitos con límites, y se usan los dos:
+ *  - Resend (RESEND_API_KEY, dominio verificado): 100/día y 3.000/mes en el plan gratis.
+ *  - Gmail por SMTP (GMAIL_USER + GMAIL_PASS, contraseña de aplicación): ~500/día.
+ * Se envía por el principal (MAIL_PROVIDER; si no se indica, Resend cuando existe) y, si está agotado
+ * o falla, por el otro. Los contadores viven en memoria y se reinician a medianoche UTC; si el proceso
+ * se reinicia y el proveedor ya no acepta más, su error lo marca como agotado y se pasa al otro.
+ * Límites ajustables: RESEND_DAILY_LIMIT, RESEND_MONTHLY_LIMIT, GMAIL_DAILY_LIMIT, GMAIL_MONTHLY_LIMIT (0 = sin tope).
+ * Sin ningún proveedor, los correos se registran en el log (con el enlace) para probar el flujo en local.
  */
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
   private readonly resend: Resend | null;
-  private readonly from: string;
+  private readonly smtp: Transporter | null;
+  /** Orden de intento: principal primero. */
+  private readonly order: MailProvider[];
+  private readonly state = new Map<MailProvider, ProviderState>();
   private readonly adminCopy: string | null;
 
   constructor(private readonly settings: SettingsService) {
-    const key = (process.env.RESEND_API_KEY || '').trim();
-    this.resend = key ? new Resend(key) : null;
+    const resendKey = (process.env.RESEND_API_KEY || '').trim();
+    const gmailUser = (process.env.GMAIL_USER || '').trim();
+    const gmailPass = (process.env.GMAIL_PASS || '').replace(/\s+/g, ''); // Google muestra la clave con espacios
+    const wanted = (process.env.MAIL_PROVIDER || '').trim().toLowerCase();
     const name = process.env.RESEND_FROM_NAME || 'Talento · Ing. Woody';
-    this.from = `${name} <${process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev'}>`;
+
+    this.resend = resendKey ? new Resend(resendKey) : null;
+    this.smtp = gmailUser && gmailPass
+      ? nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user: gmailUser, pass: gmailPass }, connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 20000 })
+      : null;
+
+    const fresh = (from: string, daily: number, monthly: number): ProviderState =>
+      ({ from, dailyLimit: daily, monthlyLimit: monthly, day: utcDay(), sentToday: 0, month: utcMonth(), sentMonth: 0, blockedUntil: 0 });
+    if (this.resend) this.state.set('resend', fresh(`${name} <${process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev'}>`, num(process.env.RESEND_DAILY_LIMIT, 100), num(process.env.RESEND_MONTHLY_LIMIT, 3000)));
+    // Gmail solo permite enviar desde la propia cuenta: el remitente es GMAIL_USER.
+    if (this.smtp) this.state.set('gmail', fresh(`${name} <${gmailUser}>`, num(process.env.GMAIL_DAILY_LIMIT, 500), num(process.env.GMAIL_MONTHLY_LIMIT, 0)));
+
+    const available = (['resend', 'gmail'] as MailProvider[]).filter((p) => this.state.has(p));
+    const primary = (wanted === 'gmail' || wanted === 'resend') && this.state.has(wanted) ? wanted : available[0];
+    this.order = primary ? [primary, ...available.filter((p) => p !== primary)] : [];
+    if (wanted && wanted !== primary) this.logger.warn(`MAIL_PROVIDER=${wanted} pero faltan sus credenciales; se usa "${primary ?? 'ninguno'}"`);
     this.adminCopy = (process.env.ADMIN_NOTIFY_EMAIL || '').trim() || null;
-    if (!this.resend) this.logger.warn('RESEND_API_KEY vacío: los correos solo se escriben en el log');
+
+    if (!this.order.length) this.logger.warn('Sin GMAIL_USER/GMAIL_PASS ni RESEND_API_KEY: los correos solo se escriben en el log');
+    else this.logger.log(`Correo por ${this.order.join(' → ')} (${this.order.map((p) => this.state.get(p)!.from).join(' / ')})`);
   }
 
   isConfigured(): boolean {
-    return Boolean(this.resend);
+    return this.order.length > 0;
+  }
+
+  /** Proveedor principal (para el panel de admin). */
+  get provider(): MailProvider | 'none' {
+    return this.order[0] ?? 'none';
+  }
+
+  /** Contadores y disponibilidad de cada proveedor (para el panel de admin). */
+  usage(): Array<{ provider: MailProvider; from: string; sentToday: number; dailyLimit: number; sentMonth: number; monthlyLimit: number; available: boolean }> {
+    return this.order.map((p) => {
+      const st = this.rolled(p);
+      return { provider: p, from: st.from, sentToday: st.sentToday, dailyLimit: st.dailyLimit, sentMonth: st.sentMonth, monthlyLimit: st.monthlyLimit, available: this.canSend(st) };
+    });
+  }
+
+  /** Estado del proveedor con los contadores del día/mes vigentes. */
+  private rolled(p: MailProvider): ProviderState {
+    const st = this.state.get(p)!;
+    const day = utcDay();
+    if (st.day !== day) { st.day = day; st.sentToday = 0; }
+    const month = day.slice(0, 7);
+    if (st.month !== month) { st.month = month; st.sentMonth = 0; }
+    if (st.blockedUntil && st.blockedUntil <= Date.now()) st.blockedUntil = 0;
+    return st;
+  }
+
+  private canSend(st: ProviderState): boolean {
+    if (st.blockedUntil > Date.now()) return false;
+    if (st.dailyLimit && st.sentToday >= st.dailyLimit) return false;
+    if (st.monthlyLimit && st.sentMonth >= st.monthlyLimit) return false;
+    return true;
+  }
+
+  /** Si el error del proveedor dice que se acabó la cuota, lo marca agotado hasta que se renueve. */
+  private noteFailure(p: MailProvider, st: ProviderState, message: string) {
+    const m = message.toLowerCase();
+    if (/monthly.?quota|monthly limit/.test(m)) st.blockedUntil = nextUtcMonth();
+    else if (/daily.?quota|daily (user )?sending limit|sending limit exceeded|quota exceeded|5\.4\.5/.test(m)) st.blockedUntil = nextUtcDay();
+    else if (/rate.?limit|too many requests|429|4\.7\.0|temporarily/.test(m)) st.blockedUntil = Date.now() + 5 * 60_000;
+    else if (/invalid.*api.?key|unauthorized|authentication|invalid login|535/.test(m)) st.blockedUntil = Date.now() + DAY_MS; // credenciales mal: no insistir
+    const until = st.blockedUntil ? ` · ${p} en pausa hasta ${new Date(st.blockedUntil).toISOString()}` : '';
+    this.logger.error(`${p} no pudo enviar: ${message}${until}`);
+  }
+
+  private async deliver(p: MailProvider, from: string, to: string, bcc: string[] | undefined, subject: string, html: string): Promise<void> {
+    if (p === 'gmail') {
+      await this.smtp!.sendMail({ from, to, bcc, subject, html });
+      return;
+    }
+    const { error } = await this.resend!.emails.send({ from, to, bcc, subject, html });
+    if (error) throw new Error(`${error.name}: ${error.message}`);
   }
 
   /** Envío centralizado. Nunca lanza: devuelve ok/false y lo deja en el log. */
   async send(to: string, subject: string, html: string, opts: { copyAdmin?: boolean } = {}): Promise<boolean> {
     const links = Array.from(html.matchAll(/href="([^"]+)"/g)).map((m) => m[1]).filter((u) => u.includes('token=') || u.includes('/contactos/'));
-    if (!this.resend) {
+    if (!this.order.length) {
       this.logger.log(`[correo simulado] para: ${to} · asunto: ${subject}${links.length ? `\n  enlaces: ${links.join('\n  ')}` : ''}`);
       return true;
     }
-    try {
-      const { error } = await this.resend.emails.send({
-        from: this.from,
-        to,
-        bcc: opts.copyAdmin && this.adminCopy ? [this.adminCopy] : undefined,
-        subject,
-        html,
-      });
-      if (error) {
-        this.logger.error(`Resend rechazó el correo a ${to}: ${error.name} ${error.message}`);
-        return false;
+    const bcc = opts.copyAdmin && this.adminCopy ? [this.adminCopy] : undefined;
+    let skipped = 0;
+    for (const p of this.order) {
+      const st = this.rolled(p);
+      if (!this.canSend(st)) { skipped++; continue; }
+      try {
+        await this.deliver(p, st.from, to, bcc, subject, html);
+        st.sentToday++; st.sentMonth++;
+        if (p !== this.order[0]) this.logger.warn(`Correo a ${to} enviado por ${p} (respaldo)`);
+        return true;
+      } catch (e: any) {
+        this.noteFailure(p, st, e?.message || String(e));
       }
-      return true;
-    } catch (e: any) {
-      this.logger.error(`Error enviando correo a ${to}: ${e?.message || e}`);
-      return false;
     }
+    this.logger.error(`No se pudo enviar el correo a ${to} (${subject}): ${skipped === this.order.length ? 'todos los proveedores agotados' : 'todos los proveedores fallaron'}${links.length ? `\n  enlaces: ${links.join('\n  ')}` : ''}`);
+    return false;
   }
 
   private async base(title: string, paragraphs: string[], extra: Partial<Parameters<typeof layout>[0]> = {}): Promise<string> {
@@ -114,7 +216,7 @@ export class EmailService {
   async sendExamResult(to: string, name: string, score: number, level: JuniorLevel, feedback: string, slug: string) {
     const subject = await this.settings.render('email.exam.subject', { score });
     const html = await this.base(`Tu resultado: ${score}/100 · ${LEVEL_LABEL[level]}`, [
-      'Ya calificamos tu examen técnico verbal. Este es el comentario general:',
+      'Ya calificamos tu examen técnico. Este es el resumen:',
       `<html><em>${feedback.replace(/</g, '&lt;')}</em>`,
       'Tu perfil público ya muestra tu puntaje y tu nivel. Puedes repetir el examen dentro de 30 días.',
     ], {
@@ -206,16 +308,6 @@ export class EmailService {
   }
 
   // ───────────── Créditos ─────────────
-
-  async sendOrderManual(companyEmail: string, companyContact: string, reference: string, credits: number, amountUsd: string, instructions: string) {
-    const subject = await this.settings.render('email.order.manual.subject', { reference });
-    const html = await this.base(`Pedido ${reference}: ${credits} crédito${credits === 1 ? '' : 's'} por US$${amountUsd}`, [
-      'Registramos tu pedido. Para activarlo, realiza el pago con estas instrucciones e indica la referencia del pedido:',
-      `<html><strong>Referencia: ${reference}</strong>`,
-      'En cuanto confirmemos el pago, los créditos aparecerán en tu cuenta y te avisaremos por correo.',
-    ], { greeting: `Hola, ${companyContact}:`, quote: instructions });
-    return this.send(companyEmail, subject, html, { copyAdmin: true });
-  }
 
   async sendOrderPaid(companyEmail: string, companyContact: string, credits: number, balance: number) {
     const subject = await this.settings.render('email.order.paid.subject', { credits });

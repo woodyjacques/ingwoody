@@ -27,7 +27,10 @@ export const typeOrmOptions: DataSourceOptions = {
   logging: ['error', 'warn'],
   extra: {
     // El plan DEV de Clever Cloud permite 5 conexiones en total (compartidas entre local y producción).
-    connectionLimit: Number(process.env.DB_POOL_SIZE) || 3,
+    connectionLimit: Number(process.env.DB_POOL_SIZE) || 2,
+    // Soltar las conexiones ociosas rápido: así local y producción no se quitan el cupo entre sí.
+    maxIdle: 1,
+    idleTimeout: 10_000,
     waitForConnections: true,
     queueLimit: 0,
     enableKeepAlive: true,

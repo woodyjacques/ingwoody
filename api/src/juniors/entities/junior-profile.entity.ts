@@ -106,14 +106,16 @@ export class JuniorProfile {
   @Column({ type: 'enum', enum: JuniorLevel, nullable: true })
   level: JuniorLevel | null;
 
-  @Column({ type: 'varchar', length: 255, nullable: true })
-  highlightClipKey: string | null;
-
-  @Column({ type: 'text', nullable: true })
-  highlightTranscript: string | null;
-
   @Column({ type: 'datetime', nullable: true })
   lastExamAt: Date | null;
+
+  /** Días de espera propios de este junior (null = el valor general de configuración). */
+  @Column({ type: 'int', nullable: true })
+  examCooldownDays: number | null;
+
+  /** Excepción puntual: puede repetir a partir de esta fecha aunque no haya pasado la espera. Se borra al presentar. */
+  @Column({ type: 'datetime', nullable: true })
+  examRetakeAt: Date | null;
 
   @CreateDateColumn()
   createdAt: Date;

@@ -3,10 +3,10 @@ import api from './api';
 export interface CvSummary { stack: string[]; experienceYears: number | null; experience: string; projects: string[]; education: string; summary: string; suggestions: string[] }
 
 export interface MyProfile {
-  id: number; userId: number; fullName: string; slug: string; photoKey: string | null; photoUrl: string | null; country: string; city: string | null;
+  id: number; userId: number; fullName: string; slug: string; photoKey: string | null; photoUrl: string | null; country: string;
   stack: string[]; stackOther: string | null; githubUrl: string | null; linkedinUrl: string | null; bio: string | null;
   cvKey: string | null; cvUrl: string | null; cvSummary: CvSummary | null; speaksSpanish: boolean; isPublic: boolean; viewsCount: number;
-  score: number | null; level: string | null; levelLabel: string | null; clipUrl: string | null; highlightTranscript: string | null; lastExamAt: string | null;
+  score: number | null; level: string | null; levelLabel: string | null; lastExamAt: string | null;
   createdAt: string; profileComplete: boolean; missing: string[]; storageReady: boolean; aiReady: boolean;
 }
 
@@ -15,7 +15,7 @@ export interface JuniorStats { views: number; companies: number; contacts: numbe
 const juniorService = {
   async me(): Promise<MyProfile> { return (await api.get('/juniors/me')).data; },
   async stats(): Promise<JuniorStats> { return (await api.get('/juniors/me/stats')).data; },
-  async update(data: Partial<Pick<MyProfile, 'fullName' | 'country' | 'city' | 'stack' | 'stackOther' | 'githubUrl' | 'linkedinUrl' | 'bio' | 'speaksSpanish'>>): Promise<MyProfile> {
+  async update(data: Partial<Pick<MyProfile, 'fullName' | 'country' | 'stack' | 'stackOther' | 'githubUrl' | 'linkedinUrl' | 'bio' | 'speaksSpanish'>>): Promise<MyProfile> {
     return (await api.put('/juniors/me', data)).data;
   },
   async setVisibility(isPublic: boolean) { return (await api.patch('/juniors/me/visibility', { isPublic })).data; },

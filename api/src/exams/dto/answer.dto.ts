@@ -1,22 +1,20 @@
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
-import { Type } from 'class-transformer';
+import { IsInt, IsOptional, Max, Min } from 'class-validator';
 
-/** Llega como multipart/form-data junto con el audio, por eso los números se transforman. */
 export class AnswerDto {
+  /** Índice de la opción elegida. Se omite cuando se acabó el tiempo sin elegir. */
   @IsOptional()
-  @IsString()
-  @MaxLength(6000)
-  transcript?: string;
+  @IsInt()
+  @Min(0)
+  @Max(9)
+  choice?: number;
 
   @IsOptional()
-  @Type(() => Number)
   @IsInt()
   @Min(0)
   @Max(600)
   durationSec?: number;
 
   @IsOptional()
-  @Type(() => Number)
   @IsInt()
   @Min(0)
   @Max(1000)

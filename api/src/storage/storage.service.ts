@@ -4,26 +4,36 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomToken } from '../common/utils/text';
 
 /**
- * Archivos en Cloudflare R2 (API S3). Fotos, CV en PDF y audios del examen.
- * Si R2_PUBLIC_URL está definido (bucket público o dominio propio) las URLs son directas;
+ * Archivos (fotos, CV en PDF) en un almacenamiento compatible con S3.
+ * Soporta Cellar de Clever Cloud (variables CELLAR_ADDON_* que inyecta el add-on) y Cloudflare R2 (R2_*).
+ * Si STORAGE_PUBLIC_URL está definido (bucket público o dominio propio) las URLs son directas;
  * si no, se firman URLs temporales de 1 hora.
  */
 @Injectable()
 export class StorageService {
   private readonly logger = new Logger(StorageService.name);
   private readonly client: S3Client | null;
-  private readonly bucket = process.env.R2_BUCKET || 'talento';
-  private readonly publicUrl = (process.env.R2_PUBLIC_URL || '').replace(/\/$/, '');
+  private readonly bucket = process.env.STORAGE_BUCKET || process.env.R2_BUCKET || 'talento';
+  private readonly publicUrl = (process.env.STORAGE_PUBLIC_URL || process.env.R2_PUBLIC_URL || '').replace(/\/$/, '');
   private readonly urlCache = new Map<string, { url: string; exp: number }>();
 
   constructor() {
-    const account = process.env.R2_ACCOUNT_ID;
-    const key = process.env.R2_ACCESS_KEY_ID;
-    const secret = process.env.R2_SECRET_ACCESS_KEY;
-    this.client = account && key && secret
-      ? new S3Client({ region: 'auto', endpoint: `https://${account}.r2.cloudflarestorage.com`, credentials: { accessKeyId: key, secretAccessKey: secret } })
-      : null;
-    if (!this.client) this.logger.warn('R2 no configurado (R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY): la subida de archivos fallará');
+    const cfg = StorageService.resolve();
+    this.client = cfg ? new S3Client({ region: cfg.region, endpoint: cfg.endpoint, forcePathStyle: cfg.pathStyle, credentials: { accessKeyId: cfg.key, secretAccessKey: cfg.secret } }) : null;
+    if (this.client) this.logger.log(`Archivos en ${cfg!.name} (bucket ${this.bucket})`);
+    else this.logger.warn('Almacenamiento no configurado (CELLAR_ADDON_HOST/KEY_ID/KEY_SECRET o R2_ACCOUNT_ID/ACCESS_KEY_ID/SECRET_ACCESS_KEY): la subida de archivos fallará');
+  }
+
+  /** Elige el proveedor según las variables presentes: primero Cellar, luego R2. */
+  private static resolve(): { name: string; endpoint: string; key: string; secret: string; pathStyle: boolean; region: string } | null {
+    const e = process.env;
+    if (e.CELLAR_ADDON_HOST && e.CELLAR_ADDON_KEY_ID && e.CELLAR_ADDON_KEY_SECRET) {
+      return { name: 'Cellar (Clever Cloud)', endpoint: `https://${e.CELLAR_ADDON_HOST}`, key: e.CELLAR_ADDON_KEY_ID, secret: e.CELLAR_ADDON_KEY_SECRET, pathStyle: true, region: 'us-east-1' };
+    }
+    if (e.R2_ACCOUNT_ID && e.R2_ACCESS_KEY_ID && e.R2_SECRET_ACCESS_KEY) {
+      return { name: 'Cloudflare R2', endpoint: `https://${e.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, key: e.R2_ACCESS_KEY_ID, secret: e.R2_SECRET_ACCESS_KEY, pathStyle: false, region: 'auto' };
+    }
+    return null;
   }
 
   isConfigured(): boolean {
@@ -31,12 +41,12 @@ export class StorageService {
   }
 
   private ensure(): S3Client {
-    if (!this.client) throw new ServiceUnavailableException('El almacenamiento de archivos no está configurado todavía (R2).');
+    if (!this.client) throw new ServiceUnavailableException('El almacenamiento de archivos no está configurado todavía.');
     return this.client;
   }
 
   /** Genera una clave única: carpeta/usuario/aleatorio.ext */
-  key(folder: 'fotos' | 'cv' | 'audios' | 'clips', userId: number, ext: string): string {
+  key(folder: 'fotos' | 'cv' | 'logos', userId: number, ext: string): string {
     return `${folder}/${userId}/${Date.now()}-${randomToken(6)}.${ext.replace(/^\./, '')}`;
   }
 

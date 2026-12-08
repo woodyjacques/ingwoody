@@ -124,7 +124,6 @@ export const SOCIAL_ICONS = {
   facebook: FacebookIcon,
   github: GitHubIcon,
   workana: WorkanaIcon,
-  linktree: LinkIcon,
 };
 
 export const SERVICE_ICONS = {

@@ -6,11 +6,11 @@ import { JuniorProfile, CvSummary, LEVEL_LABEL } from './entities/junior-profile
 import { ProfileView } from './entities/profile-view.entity';
 import { User, UserStatus } from '../users/entities/user.entity';
 import { StorageService } from '../storage/storage.service';
+import { isPdf, sniffImage } from '../common/utils/files';
 import { AiService } from '../ai/ai.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { stackLabel } from '../common/constants/stack';
 import { Contact, ContactStatus } from '../contacts/entities/contact.entity';
-import { ExamAnswer } from '../exams/entities/exam-answer.entity';
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const PHOTO_MAX = 2 * 1024 * 1024;
@@ -33,8 +33,6 @@ export interface PublicJunior {
   score: number | null;
   level: string | null;
   levelLabel: string | null;
-  clipUrl: string | null;
-  highlightTranscript: string | null;
   cvSummary: Omit<CvSummary, 'suggestions'> | null;
   lastExamAt: Date | null;
   memberSince: Date;
@@ -48,7 +46,6 @@ export class JuniorsService {
     @InjectRepository(JuniorProfile) private readonly repo: Repository<JuniorProfile>,
     @InjectRepository(ProfileView) private readonly views: Repository<ProfileView>,
     @InjectRepository(Contact) private readonly contacts: Repository<Contact>,
-    @InjectRepository(ExamAnswer) private readonly answers: Repository<ExamAnswer>,
     private readonly storage: StorageService,
     private readonly ai: AiService,
     private readonly dataSource: DataSource,
@@ -68,12 +65,11 @@ export class JuniorsService {
 
   async me(userId: number) {
     const p = await this.byUserId(userId);
-    const [photoUrl, cvUrl, clipUrl] = await Promise.all([this.storage.urlFor(p.photoKey), this.storage.urlFor(p.cvKey), this.storage.urlFor(p.highlightClipKey)]);
+    const [photoUrl, cvUrl] = await Promise.all([this.storage.urlFor(p.photoKey), this.storage.urlFor(p.cvKey)]);
     return {
       ...p,
       photoUrl,
       cvUrl,
-      clipUrl,
       levelLabel: p.level ? LEVEL_LABEL[p.level] : null,
       profileComplete: p.isComplete(),
       missing: this.missingFields(p),
@@ -118,11 +114,12 @@ export class JuniorsService {
 
   async uploadPhoto(userId: number, file: Express.Multer.File | undefined) {
     if (!file) throw new BadRequestException('Adjunta una imagen');
-    if (!PHOTO_TYPES.includes(file.mimetype)) throw new BadRequestException('La foto debe ser JPG, PNG o WebP');
+    const real = sniffImage(file.buffer);
+    if (!PHOTO_TYPES.includes(file.mimetype) || !real) throw new BadRequestException('La foto debe ser JPG, PNG o WebP');
     if (file.size > PHOTO_MAX) throw new BadRequestException('La foto no puede pesar más de 2 MB');
     const p = await this.byUserId(userId);
-    const ext = file.mimetype === 'image/png' ? 'png' : file.mimetype === 'image/webp' ? 'webp' : 'jpg';
-    const key = await this.storage.upload(this.storage.key('fotos', userId, ext), file.buffer, file.mimetype);
+    const ext = real === 'image/png' ? 'png' : real === 'image/webp' ? 'webp' : 'jpg';
+    const key = await this.storage.upload(this.storage.key('fotos', userId, ext), file.buffer, real);
     await this.storage.delete(p.photoKey);
     p.photoKey = key;
     await this.repo.save(p);
@@ -131,7 +128,7 @@ export class JuniorsService {
 
   async uploadCv(userId: number, file: Express.Multer.File | undefined) {
     if (!file) throw new BadRequestException('Adjunta tu CV en PDF');
-    if (file.mimetype !== 'application/pdf') throw new BadRequestException('El CV debe ser un archivo PDF');
+    if (file.mimetype !== 'application/pdf' || !isPdf(file.buffer)) throw new BadRequestException('El CV debe ser un archivo PDF');
     if (file.size > CV_MAX) throw new BadRequestException('El CV no puede pesar más de 5 MB');
     const p = await this.byUserId(userId);
 
@@ -153,6 +150,7 @@ export class JuniorsService {
     if (text.length > 80 && this.ai.isConfigured()) {
       try {
         summary = await this.evaluateCv(userId, text.slice(0, 20_000), p);
+        summary.suggestions = (summary.suggestions || []).slice(0, 3);
         p.cvSummary = summary;
         // Si el junior aún no eligió stack, proponemos el del CV (solo los que existen en la lista).
         if (!p.stack?.length && summary.stack?.length) p.stack = summary.stack.slice(0, 12);
@@ -191,7 +189,7 @@ export class JuniorsService {
   // ───────────── Perfil público ─────────────
 
   async toPublic(p: JuniorProfile): Promise<PublicJunior> {
-    const [photoUrl, clipUrl] = await Promise.all([this.storage.urlFor(p.photoKey), this.storage.urlFor(p.highlightClipKey)]);
+    const photoUrl = await this.storage.urlFor(p.photoKey);
     const { suggestions: _s, ...cv } = p.cvSummary || ({} as CvSummary);
     return {
       id: p.id,
@@ -209,8 +207,6 @@ export class JuniorsService {
       score: p.score,
       level: p.level,
       levelLabel: p.level ? LEVEL_LABEL[p.level] : null,
-      clipUrl,
-      highlightTranscript: p.highlightTranscript,
       cvSummary: p.cvSummary ? (cv as Omit<CvSummary, 'suggestions'>) : null,
       lastExamAt: p.lastExamAt,
       memberSince: p.createdAt,
@@ -261,13 +257,7 @@ export class JuniorsService {
 
   async deleteAccount(userId: number) {
     const p = await this.byUserId(userId);
-    const audios = await this.answers
-      .createQueryBuilder('a')
-      .innerJoin('exams', 'e', 'e.id = a.examId')
-      .where('e.juniorId = :jid AND a.audioKey IS NOT NULL', { jid: p.id })
-      .select('a.audioKey', 'key')
-      .getRawMany<{ key: string }>();
-    await Promise.all([p.photoKey, p.cvKey, p.highlightClipKey, ...audios.map((a) => a.key)].map((k) => this.storage.delete(k)));
+    await Promise.all([p.photoKey, p.cvKey].map((k) => this.storage.delete(k)));
     // Borrar el usuario arrastra perfil, exámenes, respuestas y contactos (ON DELETE CASCADE).
     await this.dataSource.getRepository(User).delete({ id: userId });
     return { ok: true, message: 'Tu cuenta y tus archivos fueron eliminados' };

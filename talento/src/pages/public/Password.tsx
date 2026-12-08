@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import authService from '../../services/authService';
 import { errorMessage } from '../../services/api';
-import { Field, Input } from '../../components/ui';
+import { Field, Input, PasswordInput } from '../../components/ui';
 
 export function ForgotPassword() {
   const [email, setEmail] = useState('');
@@ -48,7 +48,7 @@ export function ResetPassword() {
       <form onSubmit={submit} className="card card--pad-lg w-full max-w-md">
         <h1 className="title">Nueva contraseña</h1>
         <div className="grid gap-4">
-          <Field label="Contraseña nueva" hint="Mínimo 8 caracteres."><Input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></Field>
+          <Field label="Contraseña nueva" hint="Mínimo 8 caracteres."><PasswordInput required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></Field>
           <button className="btn btn--primary btn--block" disabled={busy || !token}>Guardar</button>
         </div>
       </form>

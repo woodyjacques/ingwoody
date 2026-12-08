@@ -9,6 +9,7 @@ import { Empty, Field, Input, Pagination, Select } from '../../components/ui';
 import { Loading } from '../../components/Loading';
 import { JuniorCard } from '../../components/JuniorCard';
 import { LEVELS, STACK_OPTIONS, stackLabel } from '../../data/stack';
+import { CountrySelect } from '../../components/CountrySelect';
 
 export function CompanySearch() {
   const [stack, setStack] = useState<string[]>([]);
@@ -38,7 +39,7 @@ export function CompanySearch() {
       <section className="card grid gap-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Nivel"><Select value={level} onChange={(e) => { setLevel(e.target.value); setPage(1); }}><option value="">Todos</option>{LEVELS.map((l) => <option key={l.key} value={l.key}>{l.label} · {l.desc}</option>)}</Select></Field>
-          <Field label="País"><Select value={country} onChange={(e) => { setCountry(e.target.value); setPage(1); }}><option value="">Todos</option>{countries.map((c) => <option key={c}>{c}</option>)}</Select></Field>
+          <Field label="País"><CountrySelect value={country} options={countries} emptyLabel="Todos" onChange={(c) => { setCountry(c); setPage(1); }} /></Field>
           <Field label="Nombre"><Input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Buscar por nombre" /></Field>
         </div>
         <div>

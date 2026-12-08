@@ -10,7 +10,7 @@ function makeService(initialCredits: number) {
   const txRepo = { save: jest.fn(async (row: any) => { saved.push(row); return row; }) };
   const manager = { getRepository: (entity: any) => (entity.name === 'Company' ? companyRepo : txRepo) };
   const dataSource = { transaction: jest.fn(async (fn: any) => fn(manager)) } as any;
-  const service = new CreditsService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, dataSource);
+  const service = new CreditsService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, dataSource, {} as any);
   return { service, company, saved };
 }
 

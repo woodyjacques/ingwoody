@@ -11,11 +11,13 @@ import Contact from "./components/Contact";
 import Footer from "./components/Footer";
 import FloatingWhatsApp from "./components/FloatingWhatsApp";
 import useReveal from "./useReveal";
+import useHashScroll from "./useHashScroll";
 import useTheme from "./theme";
 import { I18nProvider } from "./i18n/context";
 
 export default function App() {
   useReveal();
+  useHashScroll();
   const { theme, toggle } = useTheme();
   return (
     <I18nProvider>

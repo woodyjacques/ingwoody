@@ -52,12 +52,6 @@ export const SOCIALS = [
     handle: "Ing. Wo.",
     url: "https://www.workana.com/freelancer/ce0e9b67ba6a4daddcdee80f01fc8d04",
   },
-  {
-    id: "linktree",
-    label: "Linktree",
-    handle: "Wjacques",
-    url: "https://linktr.ee/Wjacques",
-  },
 ];
 
 export const SKILLS = [
@@ -103,17 +97,8 @@ export const YOUTUBE_VIDEOS = [
 // ───────────────────────────────────────────────────────────────
 export const TIKTOK_USER = "ingwoody5";
 
-// Reels de TikTok que se muestran en el slider (el ID va al final de la URL
-// del video: tiktok.com/@ingwoody5/video/<ID>). El reproductor oficial ya
-// muestra el texto de cada video.
-export const TIKTOK_VIDEOS = [
-  { id: "7716212299974954247" },
-  { id: "7715872620620614930" },
-  { id: "7715595101459713288" },
-  { id: "7715483692495277320" },
-  { id: "7715147234672643335" },
-  { id: "7714839831423061256" },
-];
+// Los reels del slider se descargan de la cuenta con `npm run reels`
+// (genera src/reels.json y public/reels/<id>.jpg). Ejecútalo cuando publiques videos nuevos.
 
 // ───────────────────────────────────────────────────────────────
 //  SITIOS EN PRODUCCIÓN (Netlify). La imagen es una captura
@@ -152,6 +137,3 @@ export const DEPLOYED_SITES = [
   { name: "Legoft", url: "https://legoft.netlify.app/", image: "/projects/legoft.jpg", tag: { es: "Landing", en: "Landing page", fr: "Page vitrine" },
     desc: { es: "Página de servicios backend para potenciar el motor de tus aplicaciones.", en: "Backend services page to power the engine behind your applications.", fr: "Page de services backend pour propulser le moteur de vos applications." } },
 ];
-
-// Plataforma Talento (subdominio): https://talento.ingwoody.com
-export const TALENTO_URL = "https://talento.ingwoody.com";

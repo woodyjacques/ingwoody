@@ -1,50 +1,52 @@
 import { useEffect, useRef, useState } from "react";
-import { TIKTOK_USER, TIKTOK_VIDEOS, PROFILE } from "../config";
+import { TIKTOK_USER, PROFILE } from "../config";
 import { TikTokIcon, ArrowIcon } from "./Icons";
 import AutoSlider from "./AutoSlider";
 import { useI18n } from "../i18n/context";
+import reels from "../reels.json";
+
+const fmtViews = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "")} k` : String(n));
 
 /**
- * Un reel de TikTok con el reproductor oficial por video (Player v1, el formato
- * actual que devuelve la API oEmbed de TikTok; el antiguo embed/v2 ya no carga).
- * El iframe se monta solo cuando la tarjeta se acerca a la pantalla,
- * para no cargar todos los reproductores de golpe.
+ * Un reel dentro de su tarjeta: el video (public/reels/<id>.mp4) se reproduce en silencio
+ * al pasar el cursor y se detiene al salir. Al hacer clic se abre ese video en TikTok.
+ * Los archivos se actualizan con `npm run reels` (TikTok ya no permite incrustar el reproductor).
  */
-function TikTokCard({ id, title }) {
-  const { t } = useI18n();
+function TikTokCard({ id, title, views }) {
   const ref = useRef(null);
-  const [ready, setReady] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const url = `https://www.tiktok.com/@${TIKTOK_USER}/video/${id}`;
 
+  const play = () => { const v = ref.current; if (!v) return; v.muted = true; v.play().then(() => setPlaying(true)).catch(() => {}); };
+  const pause = () => { const v = ref.current; if (!v) return; v.pause(); setPlaying(false); };
+
+  // Al salir de la pantalla se detiene para no gastar batería/datos.
   useEffect(() => {
-    const el = ref.current;
-    if (!el || !("IntersectionObserver" in window)) { setReady(true); return; }
-    const io = new IntersectionObserver(
-      (entries) => entries.forEach((en) => { if (en.isIntersecting) { setReady(true); io.disconnect(); } }),
-      { rootMargin: "0px 400px 0px 400px" }
-    );
-    io.observe(el);
+    const v = ref.current;
+    if (!v || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver((en) => { if (!en[0].isIntersecting) pause(); }, { threshold: 0.1 });
+    io.observe(v);
     return () => io.disconnect();
   }, []);
 
   return (
-    <article className="tt" ref={ref}>
-      <div className="tt__frame">
-        {ready && (
-          <iframe
-            src={`https://www.tiktok.com/player/v1/${id}?description=1&music_info=0&controls=1&rel=0&native_context_menu=0&loop=1`}
-            title={title || t.reels.video}
-            allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write"
-            allowFullScreen
-            loading="lazy"
-            scrolling="no"
-          />
-        )}
-      </div>
-      {title && (
-        <a className="tt__title" href={`https://www.tiktok.com/@${TIKTOK_USER}/video/${id}`} target="_blank" rel="noreferrer">
-          {title}
-        </a>
-      )}
+    <article className="tt">
+      <a
+        className={`tt__frame tt__frame--video ${playing ? "is-playing" : ""}`}
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        onMouseEnter={play}
+        onMouseLeave={pause}
+        onFocus={play}
+        onBlur={pause}
+        aria-label={title}
+        title="Ver en TikTok"
+      >
+        <video ref={ref} src={`/reels/${id}.mp4`} poster={`/reels/${id}.jpg`} muted loop playsInline preload="none" />
+        <span className="tt__state" aria-hidden="true">{playing ? "" : "▶"}</span>
+        <span className="tt__badge"><TikTokIcon width={13} height={13} /> {views != null && fmtViews(views)}</span>
+      </a>
     </article>
   );
 }
@@ -74,7 +76,7 @@ export default function TikTokReels() {
 
         <div className="reveal">
           <AutoSlider seconds={70} className="slider--tiktok">
-            {TIKTOK_VIDEOS.map((v) => <TikTokCard key={v.id} {...v} />)}
+            {reels.map((v) => <TikTokCard key={v.id} {...v} />)}
           </AutoSlider>
         </div>
       </div>

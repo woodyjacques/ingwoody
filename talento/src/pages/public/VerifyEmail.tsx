@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import authService, { homeFor } from '../../services/authService';
@@ -12,9 +12,14 @@ export function VerifyEmail() {
   const [error, setError] = useState<string | null>(null);
   const { setSession } = useAuth();
   const navigate = useNavigate();
+  // El token se consume en el servidor: solo puede pedirse una vez por carga,
+  // aunque React (StrictMode) o el contexto vuelvan a ejecutar el efecto.
+  const asked = useRef<string | null>(null);
 
   useEffect(() => {
     if (!token) { setError('Falta el código de verificación.'); return; }
+    if (asked.current === token) return;
+    asked.current = token;
     authService.verifyEmail(token)
       .then(({ user }) => { setSession(user); toast.success('¡Correo confirmado! Tu cuenta está activa.'); navigate(homeFor(user.role), { replace: true }); })
       .catch((e) => setError(errorMessage(e)));

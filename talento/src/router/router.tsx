@@ -22,6 +22,7 @@ import { CompanySearch } from '../pages/empresa/CompanySearch';
 import { CompanyCredits } from '../pages/empresa/CompanyCredits';
 import { CompanyContacts } from '../pages/empresa/CompanyContacts';
 import { CompanySaved } from '../pages/empresa/CompanySaved';
+import { CompanyProfile } from '../pages/empresa/CompanyProfile';
 import { AdminLayout } from '../pages/admin/AdminLayout';
 import { AdminHome } from '../pages/admin/AdminHome';
 import { AdminJuniors, AdminJuniorDetail } from '../pages/admin/AdminJuniors';
@@ -90,6 +91,7 @@ export const router = createBrowserRouter([
               { path: 'creditos', element: <CompanyCredits /> },
               { path: 'contactos', element: <CompanyContacts /> },
               { path: 'guardados', element: <CompanySaved /> },
+              { path: 'perfil', element: <CompanyProfile /> },
               { path: 'cuenta', element: <AccountPage /> },
             ],
           },
@@ -108,7 +110,7 @@ export const router = createBrowserRouter([
               { path: 'empresas', element: <AdminCompanies /> },
               { path: 'examenes', element: <AdminExams /> },
               { path: 'examenes/:id', element: <AdminExamDetail /> },
-              { path: 'pedidos', element: <AdminOrders /> },
+              { path: 'pagos', element: <AdminOrders /> },
               { path: 'contactos', element: <AdminContacts /> },
               { path: 'configuracion', element: <AdminSettings /> },
               { path: 'cuenta', element: <AccountPage /> },

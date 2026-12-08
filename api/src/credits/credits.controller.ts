@@ -26,7 +26,7 @@ export class CreditsController {
   @Throttle({ default: { ttl: 3_600_000, limit: 20 } })
   @Post('credits/orders')
   create(@GetUser() user: User, @Body() dto: CreateOrderDto) {
-    return this.credits.createOrder(user.id, dto.packageId, dto.method);
+    return this.credits.createOrder(user.id, dto.packageId);
   }
 
   @ApiBearerAuth()
@@ -63,6 +63,7 @@ export class CreditsController {
 
   /** PayPal llama aquí. Se verifica la firma con la API de PayPal antes de hacer nada. */
   @Post('webhooks/paypal')
+  @Throttle({ default: { ttl: 60_000, limit: 60 } })
   webhook(@Req() req: RawBodyRequest<Request>, @Headers() headers: Record<string, string>) {
     const raw = req.rawBody?.toString('utf8') || JSON.stringify(req.body || {});
     return this.credits.handleWebhook(headers, raw);

@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode, InputHTMLAttributes, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
-import { X } from 'lucide-react';
+import { Eye, EyeOff, X } from 'lucide-react';
 import { levelLabel, stackLabel } from '../data/stack';
 
 export function Logo({ compact = false }: { compact?: boolean }) {
@@ -29,6 +29,19 @@ export function Field({ label, hint, error, children, htmlFor }: { label: string
 
 export const Input = (props: InputHTMLAttributes<HTMLInputElement>) => <input {...props} className={`input ${props.className || ''}`} />;
 export const Select = (props: SelectHTMLAttributes<HTMLSelectElement>) => <select {...props} className={`input ${props.className || ''}`} />;
+/** Campo de contraseña con un ojo para mostrarla u ocultarla. */
+export function PasswordInput(props: InputHTMLAttributes<HTMLInputElement>) {
+  const [show, setShow] = useState(false);
+  return (
+    <span className="pwd">
+      <Input {...props} type={show ? 'text' : 'password'} className={`pwd__input ${props.className || ''}`} />
+      <button type="button" className="pwd__eye" onClick={() => setShow((v) => !v)} aria-label={show ? 'Ocultar contraseña' : 'Mostrar contraseña'} title={show ? 'Ocultar' : 'Mostrar'} tabIndex={-1}>
+        {show ? <EyeOff size={17} /> : <Eye size={17} />}
+      </button>
+    </span>
+  );
+}
+
 export const Textarea = (props: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...props} className={`input min-h-[110px] ${props.className || ''}`} />;
 
 export function Avatar({ src, name, size = 'md', className = '' }: { src?: string | null; name: string; size?: 'sm' | 'md' | 'lg'; className?: string }) {

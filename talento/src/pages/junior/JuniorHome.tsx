@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ComponentType } from 'react';
 import { Link } from 'react-router-dom';
-import { Camera, Check, Copy, Download, FileText, Mic, PenLine, Share2 } from 'lucide-react';
+import { Camera, Check, Copy, Download, FileText, ListChecks, PenLine, Share2 } from 'lucide-react';
 import { Github } from '../../components/BrandIcons';
 import toast from 'react-hot-toast';
 import juniorService from '../../services/juniorService';
@@ -11,12 +11,12 @@ import { Avatar, Level, Score, Stat } from '../../components/ui';
 import { Loading } from '../../components/Loading';
 
 const STEPS: Array<{ key: string; label: string; to: string; icon: ComponentType<{ size?: number }> }> = [
-  { key: 'foto', label: 'Sube tu foto', to: '/junior/perfil', icon: Camera },
-  { key: 'stack', label: 'Elige tu stack', to: '/junior/perfil', icon: PenLine },
-  { key: 'github', label: 'Agrega tu GitHub', to: '/junior/perfil', icon: Github },
-  { key: 'bio', label: 'Escribe una bio corta', to: '/junior/perfil', icon: PenLine },
+  { key: 'foto', label: 'Sube tu foto', to: '/junior/perfil#foto', icon: Camera },
+  { key: 'stack', label: 'Elige tu stack', to: '/junior/perfil#stack', icon: PenLine },
+  { key: 'github', label: 'Agrega tu GitHub', to: '/junior/perfil#enlaces', icon: Github },
+  { key: 'bio', label: 'Escribe una bio corta', to: '/junior/perfil#stack', icon: PenLine },
   { key: 'cv', label: 'Sube tu CV en PDF', to: '/junior/perfil#cv', icon: FileText },
-  { key: 'examen', label: 'Presenta el examen técnico', to: '/junior/examen', icon: Mic },
+  { key: 'examen', label: 'Presenta el examen técnico', to: '/junior/examen', icon: ListChecks },
 ];
 
 export function JuniorHome() {
@@ -106,9 +106,9 @@ export function JuniorHome() {
 
       <section className="card">
         <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted">Tu enlace público</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <code className="truncate rounded-lg bg-bg-2 px-3 py-2 text-sm">{publicUrl}</code>
-          <Link to={`/u/${p.slug}`} className="btn btn--soft btn--sm">Ver como lo ven las empresas</Link>
+        <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_auto]">
+          <code className="flex min-w-0 items-center truncate rounded-lg bg-bg-2 px-3 py-2 text-sm">{publicUrl}</code>
+          <Link to={`/u/${p.slug}`} className="btn btn--soft">Ver como lo ven las empresas</Link>
         </div>
         <p className="mt-3 text-sm text-muted">"Postularme con mi perfil" descarga un PDF de una página con tus datos, tu puntaje y un código QR a este enlace, y copia el enlace para que lo pegues en cualquier postulación.</p>
       </section>

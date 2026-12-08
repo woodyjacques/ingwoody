@@ -6,6 +6,7 @@ import { ThemeToggle } from '../components/ThemeToggle';
 import { Footer } from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
 import { homeFor } from '../services/authService';
+import { linkIngwoody } from '../validation/url';
 
 export function PublicLayout() {
   const { user, isAuthenticated } = useAuth();
@@ -18,7 +19,7 @@ export function PublicLayout() {
           <nav className="hidden items-center gap-6 text-sm font-semibold text-ink-2 md:flex">
             <NavLink to="/#como-funciona" className="hover:text-forest">Cómo funciona</NavLink>
             <NavLink to="/#empresas" className="hover:text-forest">Para empresas</NavLink>
-            <a href="https://ingwoody.com" target="_blank" rel="noreferrer" className="hover:text-forest">ingwoody.com</a>
+            <a href={linkIngwoody} target="_blank" rel="noreferrer" className="hover:text-forest">ingwoody.com</a>
           </nav>
           <div className="flex items-center gap-2">
             <ThemeToggle />
@@ -38,7 +39,7 @@ export function PublicLayout() {
             <Link to="/#como-funciona" className="nav-link">Cómo funciona</Link>
             <Link to="/#empresas" className="nav-link">Para empresas</Link>
             {!isAuthenticated && <Link to="/entrar" className="nav-link">Entrar</Link>}
-            <a href="https://ingwoody.com" className="nav-link" target="_blank" rel="noreferrer">ingwoody.com</a>
+            <a href={linkIngwoody} className="nav-link" target="_blank" rel="noreferrer">ingwoody.com</a>
           </nav>
         )}
       </header>

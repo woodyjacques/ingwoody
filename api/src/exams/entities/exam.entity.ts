@@ -10,10 +10,14 @@ export enum ExamStatus {
   FAILED = 'failed',
 }
 
+/** Pregunta de selección múltiple. `correct` y `explanation` nunca se envían al junior hasta que el examen está calificado. */
 export interface ExamQuestion {
   idx: number;
   topic: string;
   text: string;
+  options: string[];
+  correct: number;
+  explanation: string;
 }
 
 @Entity('exams')
@@ -34,6 +38,10 @@ export class Exam {
 
   @Column({ type: 'simple-json' })
   questions: ExamQuestion[];
+
+  /** true mientras la IA sigue agregando preguntas (se generan en streaming al empezar). */
+  @Column({ type: 'boolean', default: false })
+  generating: boolean;
 
   @Column({ type: 'int', default: 90 })
   secondsPerQuestion: number;

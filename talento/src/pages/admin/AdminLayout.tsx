@@ -10,7 +10,7 @@ export function AdminLayout() {
         { to: '/admin/juniors', label: 'Juniors', icon: Users },
         { to: '/admin/empresas', label: 'Empresas', icon: Building2 },
         { to: '/admin/examenes', label: 'Exámenes', icon: Mic },
-        { to: '/admin/pedidos', label: 'Pedidos', icon: Receipt },
+        { to: '/admin/pagos', label: 'Pagos', icon: Receipt },
         { to: '/admin/contactos', label: 'Contactos', icon: MessageSquare },
         { to: '/admin/configuracion', label: 'Configuración', icon: Settings },
         { to: '/admin/cuenta', label: 'Mi cuenta', icon: UserCog },

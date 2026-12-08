@@ -23,9 +23,6 @@ dist-ssr
 *.sln
 *.sw?
 
-# Variables de entorno (nunca subir)
-.env
-.env.*
-!.env.example
+# Variables de entorno con secretos (nunca subir). Los .env de Vite (raíz y talento) no llevan secretos y sí se suben.
 api/.env
-talento/.env
+*.local

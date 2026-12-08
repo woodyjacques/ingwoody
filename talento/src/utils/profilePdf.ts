@@ -25,7 +25,7 @@ export async function buildProfilePdf(p: MyProfile, publicUrl: string): Promise<
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(11);
   doc.setTextColor(...muted);
-  doc.text(`${p.city ? `${p.city}, ` : ''}${p.country}`, M, 36);
+  doc.text(p.country, M, 36);
 
   // Puntaje
   if (p.score !== null) {
@@ -70,7 +70,7 @@ export async function buildProfilePdf(p: MyProfile, publicUrl: string): Promise<
   doc.addImage(qr, 'PNG', W - M - 42, 60, 42, 42);
   doc.setFontSize(8); doc.setTextColor(...muted);
   doc.text('Escanea para ver el perfil,', W - M - 21, 107, { align: 'center' });
-  doc.text('escuchar su respuesta y contactar', W - M - 21, 111, { align: 'center' });
+  doc.text('ver su examen y contactarlo', W - M - 21, 111, { align: 'center' });
 
   // Pie
   doc.setDrawColor(227, 221, 209);

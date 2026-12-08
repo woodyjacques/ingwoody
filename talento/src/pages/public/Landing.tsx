@@ -1,14 +1,21 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BadgeCheck, Building2, GraduationCap, Mic, Search, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Building2, GraduationCap, ListChecks, Search, ShieldCheck, Sparkles } from 'lucide-react';
 import publicService from '../../services/publicService';
-import type { PublicStats } from '../../services/publicService';
+import type { PublicStats, Showcase } from '../../services/publicService';
+import { Marquee } from '../../components/Marquee';
+import { Avatar } from '../../components/ui';
+import { countryLabel } from '../../data/stack';
 
 const n = (v: number) => v.toLocaleString('es');
 
 export function Landing() {
   const [stats, setStats] = useState<PublicStats | null>(null);
-  useEffect(() => { publicService.stats().then(setStats).catch(() => undefined); }, []);
+  const [show, setShow] = useState<Showcase | null>(null);
+  useEffect(() => {
+    publicService.stats().then(setStats).catch(() => undefined);
+    publicService.showcase().then(setShow).catch(() => undefined);
+  }, []);
 
   return (
     <>
@@ -21,10 +28,10 @@ export function Landing() {
           <div className="reveal">
             <span className="eyebrow"><span className="dot" /> Gratis para desarrolladores junior</span>
             <h1 className="mt-4 font-head text-[clamp(2.4rem,6vw,4.3rem)] font-semibold leading-[1.05] tracking-tight">
-              Tu primer empleo en tecnología <em className="italic text-forest">empieza con tu voz</em>.
+              Tu primer empleo en tecnología <em className="italic text-forest">empieza con lo que sabes</em>.
             </h1>
             <p className="lead mt-5 max-w-[34ch] text-lg">
-              Crea tu perfil, presenta un examen técnico hablado calificado con IA y deja que las empresas de habla hispana te encuentren.
+              Crea tu perfil, presenta un examen técnico hecho a la medida de tu stack y deja que las empresas de habla hispana te encuentren.
             </p>
             <div className="mt-8 grid gap-3 sm:grid-cols-2">
               <Link to="/registro/junior" className="card flex items-center gap-4 border-forest/30 transition hover:-translate-y-0.5 hover:shadow-md">
@@ -67,16 +74,37 @@ export function Landing() {
         </div>
       </section>
 
+      {show && show.juniors.length > 0 && (
+        <section className="pb-14">
+          <div className="container mb-5 flex flex-wrap items-end justify-between gap-2">
+            <div><span className="eyebrow">Ya evaluados</span><h2 className="font-head text-2xl font-semibold">Juniors listos para una entrevista</h2></div>
+            <p className="text-sm text-muted">Toca una tarjeta para ver el perfil completo.</p>
+          </div>
+          <div className="container"><Marquee count={show.juniors.length}>
+            {show.juniors.map((j) => (
+              <Link key={j.slug} to={`/u/${j.slug}`} className="show-j">
+                <Avatar src={j.photoUrl} name={j.fullName} size="sm" />
+                <span className="min-w-0">
+                  <span className="block truncate font-bold">{j.fullName}</span>
+                  <span className="block truncate text-xs text-muted">{j.levelLabel || 'Evaluado'} · {j.stackLabels.join(', ') || countryLabel(j.country)}</span>
+                </span>
+                {j.score !== null && <span className="show-j__score">{j.score}</span>}
+              </Link>
+            ))}
+          </Marquee></div>
+        </section>
+      )}
+
       <section id="como-funciona" className="section bg-bg-2/60">
         <div className="container">
           <span className="eyebrow">Cómo funciona</span>
           <h2 className="title">Tres pasos, <em>sin filtros de currículo</em></h2>
-          <p className="lead">Aquí no te descartan por no tener experiencia. Te escuchan.</p>
+          <p className="lead">Aquí no te descartan por no tener experiencia. Te evalúan por lo que sabes.</p>
           <div className="mt-10 grid gap-5 md:grid-cols-3">
             {[
               { icon: BadgeCheck, t: '1. Crea tu perfil', d: 'Foto, stack, GitHub y tu CV en PDF. La IA lo revisa y te da 3 sugerencias para mejorarlo.' },
-              { icon: Mic, t: '2. Presenta el examen hablado', d: 'Entre 6 y 8 preguntas según tu stack. Respondes hablando, 90 segundos cada una. La IA califica y te explica.' },
-              { icon: Search, t: '3. Deja que te encuentren', d: 'Tu perfil público muestra tu puntaje, nivel y un clip de tu mejor respuesta. Las empresas te contactan y tú decides.' },
+              { icon: ListChecks, t: '2. Presenta el examen técnico', d: '10 preguntas de selección múltiple generadas según tu stack, 45 segundos cada una. Se corrige al instante y te explica cada respuesta.' },
+              { icon: Search, t: '3. Deja que te encuentren', d: 'Tu perfil público muestra tu puntaje, tu nivel y tu stack. Las empresas te contactan y tú decides.' },
             ].map((s) => (
               <div key={s.t} className="card card--pad-lg">
                 <span className="grid h-12 w-12 place-items-center rounded-2xl bg-forest-soft text-forest"><s.icon /></span>
@@ -93,7 +121,7 @@ export function Landing() {
           <div>
             <span className="eyebrow">Para empresas</span>
             <h2 className="title">Contrata juniors <em>ya evaluados</em></h2>
-            <p className="lead">Filtra por stack, nivel y país. Escucha cómo explican un proyecto antes de la primera llamada. Pagas solo por los contactos que haces.</p>
+            <p className="lead">Filtra por stack, nivel y país. Revisa su examen técnico pregunta por pregunta antes de la primera llamada. Pagas solo por los contactos que haces.</p>
             <ul className="mt-6 grid gap-3 text-ink-2">
               <li className="flex gap-3"><ShieldCheck className="shrink-0 text-forest" /> Correo verificado y examen con señales anti-trampa.</li>
               <li className="flex gap-3"><Sparkles className="shrink-0 text-forest" /> Puntaje 0-100 y nivel: Inicial, En desarrollo, Sólido o Destacado.</li>
@@ -114,10 +142,24 @@ export function Landing() {
                 </div>
               ))}
             </div>
-            <p className="mt-4 text-sm text-muted">Los créditos no vencen. Pago con PayPal o transferencia.</p>
+            <p className="mt-4 text-sm text-muted">Los créditos no vencen. Pago seguro con PayPal o tarjeta.</p>
           </div>
         </div>
       </section>
+
+      {show && show.companies.length > 0 && (
+        <section className="pb-14">
+          <div className="container mb-5"><span className="eyebrow">Confían en Talento</span><h2 className="font-head text-2xl font-semibold">Empresas que ya buscan talento aquí</h2></div>
+          <div className="container"><Marquee count={show.companies.length} reverse>
+            {show.companies.map((c, i) => {
+              const inner = <>{c.logoUrl ? <img src={c.logoUrl} alt="" loading="lazy" /> : <Avatar name={c.name} size="sm" />}<span>{c.name}</span></>;
+              return c.website
+                ? <a key={`${c.name}-${i}`} href={c.website} target="_blank" rel="noreferrer" className="show-c">{inner}</a>
+                : <span key={`${c.name}-${i}`} className="show-c">{inner}</span>;
+            })}
+          </Marquee></div>
+        </section>
+      )}
 
       <section className="section pt-0">
         <div className="container">

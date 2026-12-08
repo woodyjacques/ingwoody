@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AdminService } from './admin.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -10,7 +10,7 @@ import { CreditsService } from '../credits/credits.service';
 import { ContactsService } from '../contacts/contacts.service';
 import { SettingsService } from '../settings/settings.service';
 import { AiService } from '../ai/ai.service';
-import { AdjustCreditsDto, ListQueryDto, NoteDto, PackagesDto, SettingDto, SuspendDto } from './dto/admin.dto';
+import { AdjustCreditsDto, ExamPolicyDto, ListQueryDto, NoteDto, PackagesDto, SettingDto, SuspendDto } from './dto/admin.dto';
 
 @ApiTags('admin')
 @ApiBearerAuth()
@@ -32,6 +32,7 @@ export class AdminController {
   @Get('juniors') juniors(@Query() q: ListQueryDto) { return this.admin.listJuniors(q.q, Math.max(1, Number(q.page) || 1)); }
   @Get('juniors/:id') junior(@Param('id', ParseIntPipe) id: number) { return this.admin.juniorDetail(id); }
   @Post('juniors/:id/allow-retake') allowRetake(@Param('id', ParseIntPipe) id: number) { return this.admin.allowRetake(id); }
+  @Patch('juniors/:id/exam-policy') examPolicy(@Param('id', ParseIntPipe) id: number, @Body() dto: ExamPolicyDto) { return this.admin.setExamPolicy(id, dto); }
 
   @Get('companies') companies(@Query() q: ListQueryDto) { return this.admin.listCompanies(q.q, Math.max(1, Number(q.page) || 1)); }
   @Post('companies/:id/credits') adjust(@GetUser() admin: User, @Param('id', ParseIntPipe) id: number, @Body() dto: AdjustCreditsDto) { return this.credits.adminAdjust(id, dto.delta, dto.note, admin.id); }
@@ -42,7 +43,7 @@ export class AdminController {
   @Get('contacts') allContacts(@Query() q: ListQueryDto) { return this.contacts.all(q.status); }
 
   @Get('orders') orders(@Query() q: ListQueryDto) { return this.credits.allOrders(q.status); }
-  @Post('orders/:id/mark-paid') markPaid(@GetUser() admin: User, @Param('id', ParseIntPipe) id: number, @Body() dto: NoteDto) { return this.credits.markPaid(id, admin.id, null, dto.note || 'Pago manual confirmado'); }
+  @Get('exam-retakes') examRetakes(@Query() q: ListQueryDto) { return this.admin.examRetakes(q.status); }
   @Post('orders/:id/cancel') cancel(@Param('id', ParseIntPipe) id: number, @Body() dto: NoteDto) { return this.credits.cancel(id, dto.note || null); }
 
   @Get('packages') packages() { return this.credits.allPackages(); }
@@ -53,4 +54,5 @@ export class AdminController {
 
   @Patch('users/:id/suspend') suspend(@Param('id', ParseIntPipe) id: number, @Body() dto: SuspendDto) { return this.admin.setSuspended(id, dto.suspended, dto.reason); }
   @Post('users/:id/verify') verify(@Param('id', ParseIntPipe) id: number) { return this.admin.verifyUser(id); }
+  @Delete('users/:id') remove(@GetUser() admin: User, @Param('id', ParseIntPipe) id: number) { return this.admin.deleteUser(id, admin.id); }
 }

@@ -6,6 +6,7 @@ import type { CompanyContact } from '../../services/contactsService';
 import { errorMessage } from '../../services/api';
 import { Avatar, Empty, Level, Score, fmtDate, timeLeft } from '../../components/ui';
 import { Loading } from '../../components/Loading';
+import { countryLabel } from '../../data/stack';
 
 const COLOR: Record<string, string> = { sent: 'chip--sand', accepted: 'chip--on', rejected: '', no_response: '' };
 
@@ -25,7 +26,7 @@ export function CompanyContacts() {
                   {c.junior && <Link to={`/u/${c.junior.slug}`}><Avatar src={c.junior.photoUrl} name={c.junior.fullName} size="sm" /></Link>}
                   <div>
                     <p className="font-bold">{c.junior ? <Link to={`/u/${c.junior.slug}`} className="hover:text-forest">{c.junior.fullName}</Link> : 'Candidato'}</p>
-                    <p className="text-sm text-muted">{c.junior?.country} · {fmtDate(c.createdAt)}</p>
+                    <p className="text-sm text-muted">{countryLabel(c.junior?.country)} · {fmtDate(c.createdAt)}</p>
                   </div>
                   {c.junior && <div className="ml-2 hidden items-center gap-2 sm:flex"><Score score={c.junior.score} /><Level level={c.junior.levelLabel ? c.junior.levelLabel.toLowerCase().replace(' ', '_').replace('ó', 'o') : null} /></div>}
                 </div>

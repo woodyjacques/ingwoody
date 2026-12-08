@@ -1,6 +1,6 @@
 import { useI18n } from "../i18n/context";
 import { ArrowIcon } from "./Icons";
-import { TALENTO_URL } from "../config";
+import { linkTalento } from "../validation/url";
 
 /* Sección de Talento (talento.ingwoody.com): plataforma para juniors. */
 export default function Talento() {
@@ -19,10 +19,10 @@ export default function Talento() {
           </h2>
           <p className="talento__text">{s.text}</p>
           <div className="talento__actions">
-            <a href={`${TALENTO_URL}/registro/junior`} className="btn btn--primary btn--lg" target="_blank" rel="noreferrer">
+            <a href={`${linkTalento}/registro/junior`} className="btn btn--primary btn--lg" target="_blank" rel="noreferrer">
               {s.cta} <ArrowIcon width={18} height={18} />
             </a>
-            <a href={`${TALENTO_URL}/registro/empresa`} className="btn btn--ghost" target="_blank" rel="noreferrer">
+            <a href={`${linkTalento}/registro/empresa`} className="btn btn--ghost" target="_blank" rel="noreferrer">
               {s.ctaCompany}
             </a>
           </div>

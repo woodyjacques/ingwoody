@@ -5,8 +5,11 @@ import { Building2, GraduationCap, MailCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import authService from '../../services/authService';
 import { errorMessage } from '../../services/api';
-import { Field, Input, Select } from '../../components/ui';
-import { COMPANY_SIZES, COUNTRIES } from '../../data/stack';
+import { Field, Input, PasswordInput, Select } from '../../components/ui';
+import { COMPANY_SIZES } from '../../data/stack';
+import { CountrySelect } from '../../components/CountrySelect';
+import { GithubField } from '../../components/GithubField';
+import { emailError, isValidEmail } from '../../utils/validate';
 
 export function RegisterChoice() {
   return (
@@ -32,6 +35,17 @@ export function RegisterChoice() {
   );
 }
 
+/** Indicador "Paso 1 de 2" con dos barras. */
+function Steps({ step, labels }: { step: 1 | 2; labels: [string, string] }) {
+  return (
+    <div className="steps" aria-label={`Paso ${step} de 2`}>
+      {labels.map((l, i) => (
+        <div key={l} className={`steps__item ${i + 1 <= step ? 'is-on' : ''}`}><span className="steps__bar" /><span className="steps__label">{i + 1}. {l}</span></div>
+      ))}
+    </div>
+  );
+}
+
 function Sent({ email }: { email: string }) {
   const [busy, setBusy] = useState(false);
   const resend = async () => {
@@ -51,16 +65,24 @@ function Sent({ email }: { email: string }) {
 }
 
 export function RegisterJunior() {
-  const [f, setF] = useState({ email: '', password: '', fullName: '', country: 'República Dominicana', city: '', birthDate: '', githubUrl: '' });
+  const [f, setF] = useState({ email: '', password: '', fullName: '', country: 'República Dominicana', birthDate: '', githubUrl: '' });
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [ghOk, setGhOk] = useState(true);
+  const [touched, setTouched] = useState(false);
+  const [step, setStep] = useState<1 | 2>(1);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    // Paso 1: el navegador ya validó los campos obligatorios.
+    if (step === 1) { setStep(2); return; }
+    setTouched(true);
+    if (!isValidEmail(f.email)) { toast.error('Escribe un correo válido'); return; }
+    if (!ghOk) { toast.error('Revisa tu usuario de GitHub'); return; }
     setBusy(true);
     try {
-      await authService.registerJunior({ ...f, city: f.city || undefined, githubUrl: f.githubUrl || undefined });
+      await authService.registerJunior({ ...f, email: f.email.trim().toLowerCase(), githubUrl: f.githubUrl || undefined });
       setSent(true);
     } catch (err) { toast.error(errorMessage(err)); } finally { setBusy(false); }
   };
@@ -71,20 +93,27 @@ export function RegisterJunior() {
       <form onSubmit={submit} className="card card--pad-lg reveal w-full max-w-lg">
         <span className="eyebrow"><GraduationCap size={14} /> Busco empleo</span>
         <h1 className="title">Crea tu perfil gratis</h1>
-        <p className="lead mb-6">Solo para desarrolladores que hablan español y son mayores de 18 años.</p>
-        <div className="grid gap-4">
-          <Field label="Nombre completo" hint="Tu nombre real: así te verán las empresas."><Input required minLength={3} value={f.fullName} onChange={set('fullName')} placeholder="Ana Pérez" autoComplete="name" /></Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="País"><Select required value={f.country} onChange={set('country')}>{COUNTRIES.map((c) => <option key={c}>{c}</option>)}</Select></Field>
-            <Field label="Ciudad (opcional)"><Input value={f.city} onChange={set('city')} placeholder="Santo Domingo" /></Field>
+        <p className="lead mb-5">Solo para desarrolladores que hablan español y son mayores de 18 años.</p>
+        <Steps step={step} labels={['Sobre ti', 'Tu cuenta']} />
+        {step === 1 ? (
+          <div className="grid gap-4">
+            <Field label="Nombre completo" hint="Tu nombre real: así te verán las empresas."><Input required minLength={3} value={f.fullName} onChange={set('fullName')} placeholder="Ana Pérez" autoComplete="name" autoFocus /></Field>
+            <Field label="País"><CountrySelect required value={f.country} onChange={(c) => setF({ ...f, country: c })} /></Field>
+            <Field label="Fecha de nacimiento" hint="Solo para confirmar que eres mayor de edad. Nunca se muestra."><Input type="date" required value={f.birthDate} onChange={set('birthDate')} max={new Date(Date.now() - 18 * 365.25 * 86_400_000).toISOString().slice(0, 10)} /></Field>
+            <button className="btn btn--primary btn--block">Continuar</button>
           </div>
-          <Field label="Fecha de nacimiento" hint="Solo para confirmar que eres mayor de edad. Nunca se muestra."><Input type="date" required value={f.birthDate} onChange={set('birthDate')} max={new Date(Date.now() - 18 * 365.25 * 86_400_000).toISOString().slice(0, 10)} /></Field>
-          <Field label="GitHub" hint="Puedes agregarlo después, pero es obligatorio para publicar tu perfil."><Input type="url" value={f.githubUrl} onChange={set('githubUrl')} placeholder="https://github.com/tu-usuario" /></Field>
-          <Field label="Correo"><Input type="email" required value={f.email} onChange={set('email')} placeholder="tu@correo.com" autoComplete="email" /></Field>
-          <Field label="Contraseña" hint="Mínimo 8 caracteres."><Input type="password" required minLength={8} value={f.password} onChange={set('password')} autoComplete="new-password" /></Field>
-          <button className="btn btn--primary btn--block" disabled={busy}>{busy ? 'Creando…' : 'Crear mi cuenta'}</button>
-          <p className="text-center text-xs text-muted">Al crear tu cuenta aceptas los <Link to="/terminos" className="font-bold text-forest">Términos</Link> y la <Link to="/privacidad" className="font-bold text-forest">Política de privacidad</Link>.</p>
-        </div>
+        ) : (
+          <div className="grid gap-4">
+            <Field label="Correo" error={touched ? emailError(f.email) : undefined}><Input type="email" required value={f.email} onChange={set('email')} onBlur={() => setTouched(true)} placeholder="tu@correo.com" autoComplete="email" inputMode="email" aria-invalid={touched && !!emailError(f.email)} autoFocus /></Field>
+            <GithubField value={f.githubUrl} onChange={(url) => setF((s) => (s.githubUrl === url ? s : { ...s, githubUrl: url }))} onValidity={setGhOk} hint="Puedes agregarlo después, pero es obligatorio para publicar tu perfil." />
+            <Field label="Contraseña" hint="Mínimo 8 caracteres."><PasswordInput required minLength={8} value={f.password} onChange={set('password')} autoComplete="new-password" /></Field>
+            <div className="grid gap-2 sm:grid-cols-[auto_1fr]">
+              <button type="button" className="btn btn--ghost" onClick={() => setStep(1)}>Atrás</button>
+              <button className="btn btn--primary" disabled={busy}>{busy ? 'Creando…' : 'Crear mi cuenta'}</button>
+            </div>
+            <p className="text-center text-xs text-muted">Al crear tu cuenta aceptas los <Link to="/terminos" className="font-bold text-forest">Términos</Link> y la <Link to="/privacidad" className="font-bold text-forest">Política de privacidad</Link>.</p>
+          </div>
+        )}
       </form>
     </section>
   );
@@ -94,14 +123,19 @@ export function RegisterCompany() {
   const [f, setF] = useState({ email: '', password: '', companyName: '', country: 'República Dominicana', website: '', size: '11-50', contactName: '' });
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const [step, setStep] = useState<1 | 2>(1);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
   const navigate = useNavigate();
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (step === 1) { setStep(2); return; }
+    setTouched(true);
+    if (!isValidEmail(f.email)) { toast.error('Escribe un correo válido'); return; }
     setBusy(true);
     try {
-      await authService.registerCompany({ ...f, website: f.website || undefined });
+      await authService.registerCompany({ ...f, email: f.email.trim().toLowerCase(), website: f.website || undefined });
       setSent(true);
     } catch (err) { toast.error(errorMessage(err)); } finally { setBusy(false); }
   };
@@ -112,20 +146,30 @@ export function RegisterCompany() {
       <form onSubmit={submit} className="card card--pad-lg reveal w-full max-w-lg">
         <span className="eyebrow"><Building2 size={14} /> Busco talento</span>
         <h1 className="title">Registra tu empresa</h1>
-        <p className="lead mb-6">Buscar es gratis. Solo pagas por los contactos que haces.</p>
-        <div className="grid gap-4">
-          <Field label="Nombre de la empresa"><Input required minLength={2} value={f.companyName} onChange={set('companyName')} placeholder="Acme Software" autoComplete="organization" /></Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="País"><Select required value={f.country} onChange={set('country')}>{COUNTRIES.map((c) => <option key={c}>{c}</option>)}</Select></Field>
-            <Field label="Tamaño"><Select value={f.size} onChange={set('size')}>{COMPANY_SIZES.map((s) => <option key={s} value={s}>{s} personas</option>)}</Select></Field>
+        <p className="lead mb-5">Buscar es gratis. Solo pagas por los contactos que haces.</p>
+        <Steps step={step} labels={['Tu empresa', 'Tu cuenta']} />
+        {step === 1 ? (
+          <div className="grid gap-4">
+            <Field label="Nombre de la empresa"><Input required minLength={2} value={f.companyName} onChange={set('companyName')} placeholder="Acme Software" autoComplete="organization" autoFocus /></Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="País"><CountrySelect required value={f.country} onChange={(c) => setF({ ...f, country: c })} /></Field>
+              <Field label="Tamaño"><Select value={f.size} onChange={set('size')}>{COMPANY_SIZES.map((s) => <option key={s} value={s}>{s} personas</option>)}</Select></Field>
+            </div>
+            <Field label="Sitio web (opcional)"><Input type="url" value={f.website} onChange={set('website')} placeholder="https://tuempresa.com" /></Field>
+            <button className="btn btn--primary btn--block">Continuar</button>
+            <button type="button" className="text-center text-sm font-semibold text-muted hover:text-forest" onClick={() => navigate('/entrar')}>Ya tengo cuenta</button>
           </div>
-          <Field label="Sitio web (opcional)"><Input type="url" value={f.website} onChange={set('website')} placeholder="https://tuempresa.com" /></Field>
-          <Field label="Persona de contacto"><Input required minLength={3} value={f.contactName} onChange={set('contactName')} placeholder="Luis Gómez" autoComplete="name" /></Field>
-          <Field label="Correo de trabajo"><Input type="email" required value={f.email} onChange={set('email')} placeholder="talento@tuempresa.com" autoComplete="email" /></Field>
-          <Field label="Contraseña" hint="Mínimo 8 caracteres."><Input type="password" required minLength={8} value={f.password} onChange={set('password')} autoComplete="new-password" /></Field>
-          <button className="btn btn--primary btn--block" disabled={busy}>{busy ? 'Creando…' : 'Registrar empresa'}</button>
-          <button type="button" className="text-center text-sm font-semibold text-muted hover:text-forest" onClick={() => navigate('/entrar')}>Ya tengo cuenta</button>
-        </div>
+        ) : (
+          <div className="grid gap-4">
+            <Field label="Persona de contacto"><Input required minLength={3} value={f.contactName} onChange={set('contactName')} placeholder="Luis Gómez" autoComplete="name" autoFocus /></Field>
+            <Field label="Correo de trabajo" error={touched ? emailError(f.email) : undefined}><Input type="email" required value={f.email} onChange={set('email')} onBlur={() => setTouched(true)} placeholder="talento@tuempresa.com" autoComplete="email" inputMode="email" aria-invalid={touched && !!emailError(f.email)} /></Field>
+            <Field label="Contraseña" hint="Mínimo 8 caracteres."><PasswordInput required minLength={8} value={f.password} onChange={set('password')} autoComplete="new-password" /></Field>
+            <div className="grid gap-2 sm:grid-cols-[auto_1fr]">
+              <button type="button" className="btn btn--ghost" onClick={() => setStep(1)}>Atrás</button>
+              <button className="btn btn--primary" disabled={busy}>{busy ? 'Creando…' : 'Registrar empresa'}</button>
+            </div>
+          </div>
+        )}
       </form>
     </section>
   );

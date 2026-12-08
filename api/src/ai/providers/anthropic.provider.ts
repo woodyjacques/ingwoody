@@ -2,6 +2,30 @@ import { Injectable, Logger } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
 import { AiProvider, AiRequest, AiResult } from './provider.interface';
 
+/** Restricciones que la API de salidas estructuradas no acepta (minItems > 1, maxItems, minimum, maximum, etc.). */
+const UNSUPPORTED = ['maxItems', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'minLength', 'maxLength', 'pattern', 'uniqueItems'];
+
+/** Copia el esquema sin esas restricciones y las pasa a la descripción para que el modelo las respete igual. Los límites reales se validan en el código. */
+export function sanitizeSchema(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(sanitizeSchema);
+  if (!node || typeof node !== 'object') return node;
+  const out: Record<string, unknown> = {};
+  const hints: string[] = [];
+  for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+    if (UNSUPPORTED.includes(k) || (k === 'minItems' && typeof v === 'number' && v > 1)) {
+      hints.push(`${k}: ${String(v)}`);
+    } else if (k === 'properties' || k === 'definitions' || k === '$defs') {
+      out[k] = Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([kk, vv]) => [kk, sanitizeSchema(vv)]));
+    } else if (k === 'items' || k === 'anyOf' || k === 'oneOf' || k === 'allOf') {
+      out[k] = sanitizeSchema(v);
+    } else {
+      out[k] = v;
+    }
+  }
+  if (hints.length) out.description = [out.description, `(${hints.join(', ')})`].filter(Boolean).join(' ');
+  return out;
+}
+
 /** USD por millón de tokens (entrada, salida). Se puede sobrescribir con AI_PRICE_IN / AI_PRICE_OUT. */
 const PRICES: Record<string, [number, number]> = {
   'claude-haiku-5-5': [0.1, 0.5],
@@ -34,13 +58,22 @@ export class AnthropicProvider implements AiProvider {
 
   async complete<T = unknown>(req: AiRequest): Promise<AiResult<T>> {
     if (!this.client) throw new Error('IA no configurada');
-    const response = await this.client.messages.create({
+    const params: Anthropic.MessageCreateParamsNonStreaming = {
       model: this.model,
       max_tokens: req.maxTokens ?? 4000,
       system: [{ type: 'text', text: req.system, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: req.user }],
-      output_config: req.schema ? { format: { type: 'json_schema', schema: req.schema as any } } : undefined,
-    });
+      output_config: req.schema ? { format: { type: 'json_schema', schema: sanitizeSchema(req.schema) as any } } : undefined,
+      thinking: req.thinking === 'disabled' ? { type: 'disabled' } : undefined,
+    };
+    let response: Anthropic.Message;
+    if (req.onText) {
+      const stream = this.client.messages.stream(params);
+      stream.on('text', (_delta, snapshot) => req.onText!(snapshot));
+      response = await stream.finalMessage();
+    } else {
+      response = await this.client.messages.create(params);
+    }
 
     if (response.stop_reason === 'refusal') {
       throw new Error(`La IA rechazó la solicitud (${(response as any).stop_details?.category ?? 'sin categoría'})`);

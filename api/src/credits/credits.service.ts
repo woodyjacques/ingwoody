@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { CreditPackage } from './entities/credit-package.entity';
 import { CreditOrder, OrderStatus, PaymentMethod } from './entities/credit-order.entity';
 import { CreditReason, CreditTransaction } from './entities/credit-transaction.entity';
@@ -9,6 +9,7 @@ import { CompaniesService } from '../companies/companies.service';
 import { PaypalService } from './paypal.service';
 import { EmailService } from '../email/email.service';
 import { URL_FRONTEND } from '../url';
+import { ExamsService } from '../exams/exams.service';
 
 export const DEFAULT_PACKAGES: Array<Partial<CreditPackage>> = [
   { name: '1 contacto', credits: 1, priceUsd: '15.00', sortOrder: 1 },
@@ -29,6 +30,7 @@ export class CreditsService {
     private readonly paypal: PaypalService,
     private readonly email: EmailService,
     private readonly dataSource: DataSource,
+    private readonly examsService: ExamsService,
   ) {}
 
   // ───────────── Paquetes ─────────────
@@ -38,7 +40,6 @@ export class CreditsService {
     return {
       packages: list.map((p) => ({ ...p, priceUsd: Number(p.priceUsd) })),
       paypal: { enabled: this.paypal.isConfigured(), mode: this.paypal.mode, clientId: this.paypal.clientId() },
-      manual: { enabled: true, instructions: process.env.MANUAL_PAYMENT_INSTRUCTIONS || 'Escríbenos para coordinar el pago.' },
     };
   }
 
@@ -63,11 +64,12 @@ export class CreditsService {
     return `TAL-${String(id).padStart(6, '0')}`;
   }
 
-  async createOrder(userId: number, packageId: number, method: 'paypal' | 'manual') {
+  /** Crea la compra en PayPal y devuelve el enlace de aprobación. */
+  async createOrder(userId: number, packageId: number) {
     const company = await this.companies.byUserId(userId);
     const pack = await this.packages.findOne({ where: { id: packageId, isActive: true } });
     if (!pack) throw new NotFoundException('Paquete no disponible');
-    if (method === 'paypal' && !this.paypal.isConfigured()) throw new BadRequestException('El pago con PayPal no está disponible todavía. Elige transferencia.');
+    if (!this.paypal.isConfigured()) throw new BadRequestException('El pago con PayPal no está disponible todavía.');
 
     const order = await this.orders.save(
       this.orders.create({
@@ -76,61 +78,60 @@ export class CreditsService {
         packageName: pack.name,
         credits: pack.credits,
         amountUsd: pack.priceUsd,
-        method: method === 'paypal' ? PaymentMethod.PAYPAL : PaymentMethod.MANUAL,
+        method: PaymentMethod.PAYPAL,
         status: OrderStatus.PENDING,
       }),
     );
     order.reference = this.reference(order.id);
 
-    if (method === 'paypal') {
-      const pp = await this.paypal.createOrder(
-        Number(pack.priceUsd).toFixed(2),
-        order.reference,
-        `Talento · ${pack.name} (${pack.credits} crédito${pack.credits === 1 ? '' : 's'} de contacto)`,
-        `${URL_FRONTEND}/empresa/creditos?orden=${order.id}&estado=aprobado`,
-        `${URL_FRONTEND}/empresa/creditos?orden=${order.id}&estado=cancelado`,
-      );
-      order.paypalOrderId = pp.id;
-      await this.orders.save(order);
-      return { order: this.view(order), approveUrl: pp.approveUrl, paypalOrderId: pp.id };
-    }
-
+    const pp = await this.paypal.createOrder(
+      Number(pack.priceUsd).toFixed(2),
+      order.reference,
+      `Talento · ${pack.name} (${pack.credits} crédito${pack.credits === 1 ? '' : 's'} de contacto)`,
+      `${URL_FRONTEND}/empresa/creditos?orden=${order.id}&estado=aprobado`,
+      `${URL_FRONTEND}/empresa/creditos?orden=${order.id}&estado=cancelado`,
+    );
+    order.paypalOrderId = pp.id;
     await this.orders.save(order);
-    const user = (await this.companies.byId(company.id)).user;
-    const instructions = process.env.MANUAL_PAYMENT_INSTRUCTIONS || 'Escríbenos para coordinar el pago.';
-    this.email.sendOrderManual(user.email, company.contactName, order.reference, order.credits, Number(order.amountUsd).toFixed(2), instructions).catch(() => undefined);
-    this.email.notifyAdmin(`Nuevo pedido ${order.reference} (transferencia)`, [`${company.name} pidió ${order.credits} crédito(s) por US$${order.amountUsd}. Márcalo como pagado cuando llegue el dinero.`], [{ label: 'Abrir panel', url: `${URL_FRONTEND}/admin/pedidos` }]).catch(() => undefined);
-    return { order: this.view(order), instructions };
+    return { order: this.view(order), approveUrl: pp.approveUrl, paypalOrderId: pp.id };
   }
 
   /** La empresa vuelve de PayPal: capturamos el pago y activamos los créditos. */
   async capture(userId: number, orderId: number) {
     const company = await this.companies.byUserId(userId);
     const order = await this.orders.findOne({ where: { id: orderId, companyId: company.id } });
-    if (!order) throw new NotFoundException('Pedido no encontrado');
+    if (!order) throw new NotFoundException('Compra no encontrada');
     if (order.status === OrderStatus.PAID) return { order: this.view(order), alreadyPaid: true };
-    if (order.method !== PaymentMethod.PAYPAL || !order.paypalOrderId) throw new BadRequestException('Este pedido no es de PayPal');
+    if (order.method !== PaymentMethod.PAYPAL || !order.paypalOrderId) throw new BadRequestException('Esta compra no es de PayPal');
     const cap = await this.paypal.captureOrder(order.paypalOrderId);
     if (cap.status !== 'COMPLETED' && cap.captureStatus !== 'COMPLETED') {
       throw new BadRequestException(`El pago no se completó (estado ${cap.captureStatus || cap.status}).`);
     }
-    await this.markPaid(order.id, null, cap.captureId || null, 'PayPal');
+    await this.markPaid(order.id, null, cap.captureId || null, 'PayPal', cap.amount);
     return { order: this.view(await this.orders.findOneByOrFail({ id: order.id })), alreadyPaid: false };
   }
 
-  /** Activa los créditos de una orden pendiente (admin o PayPal). Idempotente. */
-  async markPaid(orderId: number, adminUserId: number | null, captureId: string | null = null, note: string | null = null) {
+  /**
+   * Activa los créditos de una compra cobrada en PayPal. Idempotente y atómico: la fila pasa a "paid" con un
+   * UPDATE condicional, así que si el webhook y el regreso del navegador llegan a la vez solo uno acredita.
+   * Si el monto capturado no coincide con el de la compra, no se acredita y queda registrado para revisar.
+   */
+  async markPaid(orderId: number, adminUserId: number | null, captureId: string | null = null, note: string | null = null, paidAmount?: string) {
     const order = await this.orders.findOne({ where: { id: orderId } });
-    if (!order) throw new NotFoundException('Pedido no encontrado');
+    if (!order) throw new NotFoundException('Compra no encontrada');
     if (order.status === OrderStatus.PAID) return order;
-    if (order.status === OrderStatus.CANCELLED) throw new BadRequestException('El pedido está cancelado');
-    order.status = OrderStatus.PAID;
-    order.paidAt = new Date();
-    order.approvedByUserId = adminUserId;
-    order.paypalCaptureId = captureId;
-    order.note = note;
-    await this.orders.save(order);
-    const balance = await this.adjust(order.companyId, order.credits, CreditReason.PURCHASE, order.id, `Pedido ${order.reference}`);
+    if (paidAmount !== undefined && Math.abs(Number(paidAmount) - Number(order.amountUsd)) > 0.005) {
+      this.logger.error(`Compra ${order.reference}: PayPal capturó US$${paidAmount} pero la compra es de US$${order.amountUsd}. No se acredita.`);
+      await this.orders.update({ id: order.id }, { note: `Monto no coincide: PayPal US$${paidAmount} vs US$${order.amountUsd} (captura ${captureId || '?'})` });
+      throw new BadRequestException('El monto pagado no coincide con la compra. Escríbenos y lo revisamos.');
+    }
+    // Una compra cancelada en Talento pero cobrada igual en PayPal también se acredita: el dinero entró.
+    const res = await this.orders.update(
+      { id: order.id, status: In([OrderStatus.PENDING, OrderStatus.CANCELLED]) },
+      { status: OrderStatus.PAID, paidAt: new Date(), approvedByUserId: adminUserId, paypalCaptureId: captureId, note },
+    );
+    if (!res.affected) return (await this.orders.findOneBy({ id: order.id })) || order;
+    const balance = await this.adjust(order.companyId, order.credits, CreditReason.PURCHASE, order.id, `Compra ${order.reference}`);
     const company = await this.companies.byId(order.companyId);
     this.email.sendOrderPaid(company.user.email, company.contactName, order.credits, balance).catch(() => undefined);
     return order;
@@ -138,8 +139,8 @@ export class CreditsService {
 
   async cancel(orderId: number, note: string | null) {
     const order = await this.orders.findOneBy({ id: orderId });
-    if (!order) throw new NotFoundException('Pedido no encontrado');
-    if (order.status === OrderStatus.PAID) throw new BadRequestException('No se puede cancelar un pedido pagado');
+    if (!order) throw new NotFoundException('Compra no encontrada');
+    if (order.status === OrderStatus.PAID) throw new BadRequestException('No se puede cancelar una compra pagada');
     order.status = OrderStatus.CANCELLED;
     order.note = note;
     await this.orders.save(order);
@@ -149,7 +150,7 @@ export class CreditsService {
   async cancelOwn(userId: number, orderId: number) {
     const company = await this.companies.byUserId(userId);
     const order = await this.orders.findOne({ where: { id: orderId, companyId: company.id } });
-    if (!order) throw new NotFoundException('Pedido no encontrado');
+    if (!order) throw new NotFoundException('Compra no encontrada');
     return this.view(await this.cancel(order.id, 'Cancelado por la empresa'));
   }
 
@@ -186,13 +187,18 @@ export class CreditsService {
       let order: CreditOrder | null = null;
       if (ppOrderId) order = await this.orders.findOne({ where: { paypalOrderId: ppOrderId } });
       if (!order && reference) order = await this.orders.findOne({ where: { reference } });
-      if (order && order.status === OrderStatus.PENDING) {
+      if (!order) {
+        // Puede ser un pago para repetir el examen (referencias REP-…).
+        await this.examsService.handlePaypalEvent(type, ppOrderId, reference, event.resource?.id, event.resource?.amount?.value);
+        return { ok: true };
+      }
+      if (order.status === OrderStatus.PENDING) {
         if (type === 'CHECKOUT.ORDER.APPROVED') {
           // Aprobada pero no capturada (la empresa cerró la pestaña): capturamos nosotros.
           const cap = await this.paypal.captureOrder(order.paypalOrderId!).catch(() => null);
-          if (cap && (cap.status === 'COMPLETED' || cap.captureStatus === 'COMPLETED')) await this.markPaid(order.id, null, cap.captureId || null, 'PayPal (webhook)');
-        } else {
-          await this.markPaid(order.id, null, event.resource?.id || null, 'PayPal (webhook)');
+          if (cap && (cap.status === 'COMPLETED' || cap.captureStatus === 'COMPLETED')) await this.markPaid(order.id, null, cap.captureId || null, 'PayPal (webhook)', cap.amount);
+        } else if (type === 'PAYMENT.CAPTURE.COMPLETED') {
+          await this.markPaid(order.id, null, event.resource?.id || null, 'PayPal (webhook)', event.resource?.amount?.value);
         }
       }
     }

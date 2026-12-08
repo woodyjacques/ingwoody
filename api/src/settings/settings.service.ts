@@ -4,7 +4,9 @@ import { Repository } from 'typeorm';
 import { Setting } from './entities/setting.entity';
 
 /** Valores por defecto. Todo lo que está aquí puede cambiarse desde el panel admin. */
-export const SETTING_DEFAULTS: Record<string, { label: string; value: string; multiline?: boolean }> = {
+export const SETTING_DEFAULTS: Record<string, { label: string; value: string; multiline?: boolean; number?: boolean }> = {
+  'exam.cooldownDays': { label: 'Días de espera para repetir el examen (valor general; cada junior puede tener uno propio)', value: String(Number(process.env.EXAM_COOLDOWN_DAYS) || 30), number: true },
+  'exam.retakePriceUsd': { label: 'Precio en US$ para repetir el examen sin esperar (0 = no se ofrece)', value: '5', number: true },
   'site.announcement': { label: 'Aviso en la portada (vacío = ninguno)', value: '' },
   'email.signature': { label: 'Firma de los correos', value: 'Ing. Woody · Talento' },
   'email.verification.subject': { label: 'Asunto · verificación de correo', value: 'Confirma tu correo en Talento' },
@@ -19,7 +21,6 @@ export const SETTING_DEFAULTS: Record<string, { label: string; value: string; mu
   'email.rejected.subject': { label: 'Asunto · contacto rechazado', value: '{name} no está disponible por ahora' },
   'email.noresponse.subject': { label: 'Asunto · sin respuesta (crédito devuelto)', value: 'Sin respuesta de {name}: te devolvimos el crédito' },
   'email.zerocredits.subject': { label: 'Asunto · 0 créditos', value: 'Te quedaste sin créditos: 3 candidatos nuevos para ti' },
-  'email.order.manual.subject': { label: 'Asunto · orden pendiente de pago', value: 'Tu pedido de créditos {reference}: instrucciones de pago' },
   'email.order.paid.subject': { label: 'Asunto · créditos activados', value: 'Créditos activados: {credits} contactos disponibles' },
   'email.exam.subject': { label: 'Asunto · resultado del examen', value: 'Tu resultado en Talento: {score}/100' },
   'contact.autoreply': { label: 'Texto que ve la empresa al enviar un contacto', value: 'Enviamos tu mensaje. Si el junior no responde en 48 horas, te devolvemos el crédito automáticamente.', multiline: true },
@@ -47,12 +48,18 @@ export class SettingsService {
     return tpl.replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : `{${k}}`));
   }
 
+  /** Valor numérico de una configuración, con respaldo si está vacío o no es un número. */
+  async getNumber(key: string, fallback: number): Promise<number> {
+    const n = Number(await this.get(key));
+    return Number.isFinite(n) && n >= 0 ? n : fallback;
+  }
+
   async set(key: string, value: string): Promise<void> {
     await this.repo.save({ key, value });
     this.cache.delete(key);
   }
 
-  async all(): Promise<Array<{ key: string; label: string; value: string; defaultValue: string; multiline: boolean }>> {
+  async all(): Promise<Array<{ key: string; label: string; value: string; defaultValue: string; multiline: boolean; number: boolean }>> {
     const rows = await this.repo.find();
     const map = new Map(rows.map((r) => [r.key, r.value]));
     return Object.entries(SETTING_DEFAULTS).map(([key, def]) => ({
@@ -61,6 +68,7 @@ export class SettingsService {
       value: map.get(key) ?? def.value,
       defaultValue: def.value,
       multiline: Boolean(def.multiline),
+      number: Boolean(def.number),
     }));
   }
 }

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
 import { Company, SearchFilters } from './entities/company.entity';
@@ -7,6 +7,11 @@ import { JuniorProfile } from '../juniors/entities/junior-profile.entity';
 import { JuniorsService, PublicJunior } from '../juniors/juniors.service';
 import { UpdateCompanyDto, SearchQueryDto } from './dto/company.dto';
 import { Contact, ContactStatus } from '../contacts/entities/contact.entity';
+import { StorageService } from '../storage/storage.service';
+import { sniffImage } from '../common/utils/files';
+
+const LOGO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const LOGO_MAX = 2 * 1024 * 1024;
 
 const PAGE_SIZE = 12;
 
@@ -18,6 +23,7 @@ export class CompaniesService {
     @InjectRepository(JuniorProfile) private readonly juniorsRepo: Repository<JuniorProfile>,
     @InjectRepository(Contact) private readonly contacts: Repository<Contact>,
     private readonly juniors: JuniorsService,
+    private readonly storage: StorageService,
   ) {}
 
   async byUserId(userId: number): Promise<Company> {
@@ -40,7 +46,34 @@ export class CompaniesService {
       this.contacts.count({ where: { companyId: c.id, status: ContactStatus.SENT } }),
       this.saved.count({ where: { companyId: c.id } }),
     ]);
-    return { ...c, stats: { contacts, accepted, pending, saved: savedCount } };
+    return { ...c, logoUrl: await this.storage.urlFor(c.logoKey), storageReady: this.storage.isConfigured(), stats: { contacts, accepted, pending, saved: savedCount } };
+  }
+
+  /** Logo público de una empresa (null si no subió). */
+  logoUrl(c: Pick<Company, 'logoKey'>): Promise<string | null> {
+    return this.storage.urlFor(c.logoKey);
+  }
+
+  async uploadLogo(userId: number, file: Express.Multer.File | undefined) {
+    if (!file) throw new BadRequestException('Adjunta una imagen');
+    const real = sniffImage(file.buffer);
+    if (!LOGO_TYPES.includes(file.mimetype) || !real) throw new BadRequestException('El logo debe ser JPG, PNG o WebP');
+    if (file.size > LOGO_MAX) throw new BadRequestException('El logo no puede pesar más de 2 MB');
+    const c = await this.byUserId(userId);
+    const ext = real === 'image/png' ? 'png' : real === 'image/webp' ? 'webp' : 'jpg';
+    const key = await this.storage.upload(this.storage.key('logos', userId, ext), file.buffer, real);
+    await this.storage.delete(c.logoKey);
+    c.logoKey = key;
+    await this.repo.save(c);
+    return { logoKey: key, logoUrl: await this.storage.urlFor(key) };
+  }
+
+  async removeLogo(userId: number) {
+    const c = await this.byUserId(userId);
+    await this.storage.delete(c.logoKey);
+    c.logoKey = null;
+    await this.repo.save(c);
+    return { logoKey: null, logoUrl: null };
   }
 
   async update(userId: number, dto: UpdateCompanyDto) {
@@ -50,6 +83,7 @@ export class CompaniesService {
     if (dto.website !== undefined) c.website = dto.website?.trim() || null;
     if (dto.size !== undefined) c.size = dto.size;
     if (dto.contactName !== undefined) c.contactName = dto.contactName.trim();
+    if (dto.about !== undefined) c.about = dto.about?.trim() || null;
     await this.repo.save(c);
     return this.me(userId);
   }

@@ -1,19 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import authService from '../services/authService';
-import type { SessionUser, Role } from '../services/authService';
+import type { SessionUser } from '../services/authService';
+import { AuthContext } from './auth-context';
+import type { AuthContextType } from './auth-context';
 
-interface AuthContextType {
-  user: SessionUser | null;
-  loading: boolean;
-  isAuthenticated: boolean;
-  hasRole: (...roles: Role[]) => boolean;
-  setSession: (user: SessionUser) => void;
-  refresh: () => Promise<SessionUser | null>;
-  logout: () => void;
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(() => (authService.token() ? authService.cachedUser() : null));
@@ -36,15 +27,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
+  // Funciones estables: quien las use como dependencia de un efecto no lo verá repetirse en cada cambio de sesión.
+  const setSession = useCallback((u: SessionUser) => { setUser(u); setLoading(false); }, []);
+  const logout = useCallback(() => { authService.logout(); setUser(null); }, []);
+
   const value = useMemo<AuthContextType>(() => ({
     user,
     loading,
     isAuthenticated: Boolean(user),
     hasRole: (...roles) => Boolean(user && roles.includes(user.role)),
-    setSession: (u) => { setUser(u); setLoading(false); },
+    setSession,
     refresh,
-    logout: () => { authService.logout(); setUser(null); },
-  }), [user, loading, refresh]);
+    logout,
+  }), [user, loading, refresh, setSession, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

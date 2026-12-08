@@ -35,13 +35,13 @@ export function Privacy() {
     <LegalPage title="Política de privacidad">
       <p>Explicamos qué datos recogemos en Talento y para qué los usamos.</p>
       <h2>Qué recogemos</h2>
-      <p>Correo, contraseña (cifrada), nombre, país, ciudad, stack, enlaces públicos (GitHub, LinkedIn), foto, CV en PDF, grabaciones de voz y transcripciones del examen. La fecha de nacimiento se usa solo para verificar la mayoría de edad y no se muestra a nadie.</p>
+      <p>Correo, contraseña (cifrada), nombre, país, ciudad, stack, enlaces públicos (GitHub, LinkedIn), foto, CV en PDF y tus respuestas del examen técnico. La fecha de nacimiento se usa solo para verificar la mayoría de edad y no se muestra a nadie.</p>
       <h2>Qué es público</h2>
-      <p>Tu perfil público muestra nombre, foto, país, stack, puntaje, nivel, un clip de audio y el resumen de tu CV. Nunca tu correo, teléfono ni fecha de nacimiento. Puedes ocultar tu perfil cuando quieras.</p>
+      <p>Tu perfil público muestra nombre, foto, país, stack, puntaje, nivel y el resumen de tu CV. Nunca tu correo, teléfono ni fecha de nacimiento. Puedes ocultar tu perfil cuando quieras.</p>
       <h2>Inteligencia artificial</h2>
-      <p>El texto de tu CV y las transcripciones de tus respuestas se envían a un proveedor de IA (Anthropic) para generar preguntas, calificar y resumir. No se usan para entrenar modelos.</p>
+      <p>El texto de tu CV y tu stack se envían a un proveedor de IA (Anthropic) para resumir el CV y generar las preguntas del examen. El examen se corrige en nuestros servidores. No se usan para entrenar modelos.</p>
       <h2>Dónde se guardan</h2>
-      <p>Base de datos en Clever Cloud; archivos (fotos, CV, audios) en Cloudflare R2; correos a través de Resend; pagos a través de PayPal (no almacenamos datos de tarjetas).</p>
+      <p>Base de datos en Clever Cloud; archivos (fotos, CV) en Clever Cloud Cellar; correos a través de Resend; pagos a través de PayPal (no almacenamos datos de tarjetas).</p>
       <h2>Eliminar tu cuenta</h2>
       <p>Desde tu panel puedes eliminar la cuenta. Borramos tus datos y archivos de inmediato.</p>
       <h2>Contacto</h2>

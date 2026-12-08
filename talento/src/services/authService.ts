@@ -10,10 +10,10 @@ export interface SessionUser {
   isVerified: boolean;
   createdAt: string;
   junior: { id: number; fullName: string; slug: string; photoKey: string | null; score: number | null; level: string | null; isPublic: boolean; profileComplete: boolean } | null;
-  company: { id: number; name: string; credits: number } | null;
+  company: { id: number; name: string; credits: number; logoUrl: string | null } | null;
 }
 
-export interface RegisterJunior { email: string; password: string; fullName: string; country: string; city?: string; birthDate: string; githubUrl?: string }
+export interface RegisterJunior { email: string; password: string; fullName: string; country: string; birthDate: string; githubUrl?: string }
 export interface RegisterCompany { email: string; password: string; companyName: string; country: string; website?: string; size: string; contactName: string }
 
 const authService = {
@@ -35,6 +35,12 @@ const authService = {
   async forgotPassword(email: string) { return (await api.post('/auth/forgot-password', { email })).data; },
   async resetPassword(token: string, password: string) { return (await api.post('/auth/reset-password', { token, password })).data; },
   async changePassword(currentPassword: string, newPassword: string) { return (await api.post('/auth/change-password', { currentPassword, newPassword })).data; },
+  /** Correo y/o contraseña en un solo guardado; la contraseña actual solo hace falta para cambiar la contraseña. */
+  async updateAccount(data: { currentPassword?: string; email?: string; newPassword?: string }): Promise<{ ok: boolean; message: string; user: SessionUser }> {
+    const { data: r } = await api.patch('/auth/account', data);
+    localStorage.setItem('talento.user', JSON.stringify(r.user));
+    return r;
+  },
   async me(): Promise<SessionUser> {
     const { data } = await api.get('/auth/me');
     localStorage.setItem('talento.user', JSON.stringify(data));

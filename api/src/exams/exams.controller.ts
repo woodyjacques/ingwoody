@@ -1,5 +1,4 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { Body, Controller, Get, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ExamsService } from './exams.service';
@@ -34,6 +33,22 @@ export class ExamsController {
     return this.exams.start(user.id);
   }
 
+  @Throttle({ default: { ttl: 3_600_000, limit: 10 } })
+  @Post('retake/orders')
+  createRetake(@GetUser() user: User) {
+    return this.exams.createRetakeOrder(user.id);
+  }
+
+  @Post('retake/orders/:id/capture')
+  captureRetake(@GetUser() user: User, @Param('id', ParseIntPipe) id: number) {
+    return this.exams.captureRetake(user.id, id);
+  }
+
+  @Post('retake/orders/:id/cancel')
+  cancelRetake(@GetUser() user: User, @Param('id', ParseIntPipe) id: number) {
+    return this.exams.cancelRetake(user.id, id);
+  }
+
   @Get(':id')
   result(@GetUser() user: User, @Param('id', ParseIntPipe) id: number) {
     return this.exams.result(user.id, id);
@@ -45,15 +60,8 @@ export class ExamsController {
   }
 
   @Post(':id/answers/:idx')
-  @UseInterceptors(FileInterceptor('audio', { limits: { fileSize: 3 * 1024 * 1024 + 1024 } }))
-  answer(
-    @GetUser() user: User,
-    @Param('id', ParseIntPipe) id: number,
-    @Param('idx', ParseIntPipe) idx: number,
-    @Body() dto: AnswerDto,
-    @UploadedFile() audio?: Express.Multer.File,
-  ) {
-    return this.exams.answer(user.id, id, idx, dto, audio);
+  answer(@GetUser() user: User, @Param('id', ParseIntPipe) id: number, @Param('idx', ParseIntPipe) idx: number, @Body() dto: AnswerDto) {
+    return this.exams.answer(user.id, id, idx, dto);
   }
 
   @Throttle({ default: { ttl: 3_600_000, limit: 10 } })
@@ -66,12 +74,5 @@ export class ExamsController {
   @Post(':id/regrade')
   regrade(@GetUser() user: User, @Param('id', ParseIntPipe) id: number) {
     return this.exams.regrade(user.id, id);
-  }
-
-  @Throttle({ default: { ttl: 3_600_000, limit: 40 } })
-  @Post('transcribe')
-  @UseInterceptors(FileInterceptor('audio', { limits: { fileSize: 3 * 1024 * 1024 + 1024 } }))
-  transcribe(@UploadedFile() audio?: Express.Multer.File) {
-    return this.exams.transcribe(audio);
   }
 }

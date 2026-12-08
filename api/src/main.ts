@@ -7,6 +7,7 @@ import { NestFactory } from '@nestjs/core';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { CORS_ORIGINS, URL_BACKEND, URL_FRONTEND, isProduction } from './url';
 
@@ -16,7 +17,18 @@ async function bootstrap() {
   const logger = new Logger('Bootstrap');
 
   // Detrás del proxy de Clever Cloud: la IP real viene en X-Forwarded-For (la usa el rate limit).
-  app.set('trust proxy', true);
+  // Se confía solo en los saltos del proxy (1 por defecto): si se confiara en todos, cualquiera podría
+  // falsificar la cabecera y saltarse el límite de peticiones.
+  app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 1));
+
+  // Cabeceras de seguridad (sin CSP: esta API solo sirve JSON) y sin anunciar Express.
+  app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: false }));
+  app.disable('x-powered-by');
+
+  // Cuerpos pequeños: el JSON más grande que recibimos son las respuestas del examen y la bio.
+  // Los archivos (foto, CV, logo) van por multipart con su propio límite en cada ruta.
+  app.useBodyParser('json', { limit: '200kb' });
+  app.useBodyParser('urlencoded', { limit: '200kb', extended: true });
 
   app.enableCors({
     origin: (origin, cb) => {
@@ -41,6 +53,13 @@ async function bootstrap() {
 
   const port = Number(process.env.PORT) || 4010;
   await app.listen(port);
+
+  // Tiempos del servidor: una conexión que no termina de enviar cabeceras o cuerpo se corta
+  // (contra slowloris); keep-alive algo mayor que el del balanceador para no cortar peticiones vivas.
+  const server = app.getHttpServer();
+  server.headersTimeout = 20_000;
+  server.requestTimeout = 60_000;
+  server.keepAliveTimeout = 65_000;
   logger.log(`API escuchando en ${URL_BACKEND} (puerto ${port}) · frontend: ${URL_FRONTEND}`);
 }
 

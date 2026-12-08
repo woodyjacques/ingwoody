@@ -95,6 +95,11 @@ export class ContactsService {
   // ───────────── Junior ─────────────
 
   async listForJunior(userId: number) {
+    const base = await this.listForJuniorRaw(userId);
+    return Promise.all(base.map(async (v) => ({ ...v, company: { ...v.company, logoUrl: await this.companies.logoUrl({ logoKey: v.company.logoKey }) } })));
+  }
+
+  private async listForJuniorRaw(userId: number) {
     const p = await this.juniors.byUserId(userId);
     const list = await this.repo.find({ where: { juniorId: p.id }, relations: { company: { user: true } }, order: { createdAt: 'DESC' } });
     return list.map((c) => this.viewForJunior(c));
@@ -109,7 +114,7 @@ export class ContactsService {
       createdAt: c.createdAt,
       expiresAt: c.expiresAt,
       respondedAt: c.respondedAt,
-      company: { id: c.company.id, name: c.company.name, country: c.company.country, website: c.company.website, size: c.company.size, contactName: c.company.contactName },
+      company: { id: c.company.id, name: c.company.name, country: c.company.country, website: c.company.website, size: c.company.size, contactName: c.company.contactName, about: c.company.about, logoKey: c.company.logoKey },
       companyEmail: c.status === ContactStatus.ACCEPTED ? c.company.user?.email ?? null : null,
     };
   }

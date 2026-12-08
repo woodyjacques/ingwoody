@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
@@ -7,12 +7,19 @@ import { User, UserRole, UserStatus } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { JuniorProfile } from '../juniors/entities/junior-profile.entity';
 import { Company } from '../companies/entities/company.entity';
+import { StorageService } from '../storage/storage.service';
 import { EmailService } from '../email/email.service';
 import { RegisterCompanyDto, RegisterJuniorDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { addHours, ageFrom, randomSuffix, randomToken, slugify } from '../common/utils/text';
 
 const VERIFICATION_HOURS = 48;
+/** Fuerza bruta: tras LOGIN_MAX_FAILURES fallos en LOGIN_WINDOW_MS, la cuenta se bloquea LOGIN_LOCK_MS. */
+const LOGIN_MAX_FAILURES = 8;
+const LOGIN_WINDOW_MS = 15 * 60_000;
+const LOGIN_LOCK_MS = 15 * 60_000;
+/** Pausa mínima entre correos de verificación o de contraseña para la misma cuenta. */
+const MAIL_GAP_MS = 2 * 60_000;
 const RESET_HOURS = 2;
 
 @Injectable()
@@ -25,6 +32,7 @@ export class AuthService {
     private readonly email: EmailService,
     private readonly dataSource: DataSource,
     @InjectRepository(JuniorProfile) private readonly juniors: Repository<JuniorProfile>,
+    private readonly storage: StorageService,
   ) {}
 
   // ───────────── Registro ─────────────
@@ -112,7 +120,8 @@ export class AuthService {
     }
     await this.users.update(user.id, { isVerified: true, verificationToken: null, verificationExpires: null });
     const fresh = await this.users.getOrFail(user.id);
-    await this.email.sendWelcome(fresh).catch((e) => this.logger.warn(`Bienvenida no enviada: ${e.message}`));
+    // Sin esperar al SMTP: la respuesta debe ser inmediata para que el navegador no la confunda con un reintento fallido.
+    void this.email.sendWelcome(fresh).catch((e) => this.logger.warn(`Bienvenida no enviada: ${e.message}`));
     return this.issueSession(fresh);
   }
 
@@ -120,7 +129,7 @@ export class AuthService {
     const user = await this.users.findByEmail(email);
     // Respuesta idéntica exista o no el correo (no revelar cuentas).
     const generic = { ok: true, message: 'Si el correo existe y no está verificado, te enviamos un nuevo enlace' };
-    if (!user || user.isVerified) return generic;
+    if (!user || user.isVerified || !this.mailAllowed(`verify:${user.id}`)) return generic;
     const token = randomToken();
     await this.users.update(user.id, { verificationToken: token, verificationExpires: addHours(new Date(), VERIFICATION_HOURS) });
     const name = await this.displayName(user);
@@ -128,12 +137,53 @@ export class AuthService {
     return generic;
   }
 
+  // ───────────── Protección contra fuerza bruta y envíos masivos ─────────────
+  // En memoria (una instancia): suficiente para frenar scripts; el rate limit por IP sigue por encima.
+
+  private readonly failures = new Map<string, { count: number; first: number; until: number }>();
+  private readonly lastMail = new Map<string, number>();
+
+  private assertNotLocked(key: string) {
+    const f = this.failures.get(key);
+    if (f && f.until > Date.now()) {
+      const min = Math.ceil((f.until - Date.now()) / 60_000);
+      throw new HttpException(`Demasiados intentos. Espera ${min} minuto${min === 1 ? '' : 's'} o restablece tu contraseña.`, HttpStatus.TOO_MANY_REQUESTS);
+    }
+  }
+
+  private registerFailure(key: string) {
+    const now = Date.now();
+    const f = this.failures.get(key);
+    const fresh = !f || now - f.first > LOGIN_WINDOW_MS;
+    const count = fresh ? 1 : f.count + 1;
+    const until = count >= LOGIN_MAX_FAILURES ? now + LOGIN_LOCK_MS : 0;
+    this.failures.set(key, { count, first: fresh ? now : f.first, until });
+    if (until) this.logger.warn(`Cuenta ${key} bloqueada ${LOGIN_LOCK_MS / 60_000} min por ${count} intentos fallidos`);
+    if (this.failures.size > 10_000) this.failures.clear(); // tope de memoria
+  }
+
+  /** Un correo del mismo tipo por usuario cada MAIL_GAP_MS; si no toca, se responde igual pero no se envía. */
+  private mailAllowed(key: string): boolean {
+    const now = Date.now();
+    const last = this.lastMail.get(key) || 0;
+    if (now - last < MAIL_GAP_MS) return false;
+    this.lastMail.set(key, now);
+    if (this.lastMail.size > 10_000) this.lastMail.clear();
+    return true;
+  }
+
   // ───────────── Login ─────────────
 
   async login(dto: LoginDto) {
+    const key = dto.email.trim().toLowerCase();
+    this.assertNotLocked(key);
     const user = await this.users.findByEmailWithSecrets(dto.email);
     const ok = user && (await bcrypt.compare(dto.password, user.passwordHash));
-    if (!ok) throw new UnauthorizedException('Correo o contraseña incorrectos');
+    if (!ok) {
+      this.registerFailure(key);
+      throw new UnauthorizedException('Correo o contraseña incorrectos');
+    }
+    this.failures.delete(key);
     if (user.status === UserStatus.SUSPENDED) {
       throw new ForbiddenException(`Tu cuenta está suspendida${user.suspendedReason ? `: ${user.suspendedReason}` : ''}`);
     }
@@ -172,7 +222,7 @@ export class AuthService {
           }
         : null,
       company: user.company
-        ? { id: user.company.id, name: user.company.name, credits: user.company.credits }
+        ? { id: user.company.id, name: user.company.name, credits: user.company.credits, logoUrl: await this.storage.urlFor(user.company.logoKey) }
         : null,
     };
   }
@@ -182,7 +232,7 @@ export class AuthService {
   async forgotPassword(email: string) {
     const user = await this.users.findByEmail(email);
     const generic = { ok: true, message: 'Si el correo existe, te enviamos un enlace para cambiar la contraseña' };
-    if (!user) return generic;
+    if (!user || !this.mailAllowed(`reset:${user.id}`)) return generic;
     const token = randomToken();
     await this.users.update(user.id, { resetToken: token, resetExpires: addHours(new Date(), RESET_HOURS) });
     await this.email.sendPasswordReset(user.email, await this.displayName(user), token);
@@ -210,6 +260,35 @@ export class AuthService {
     if (!user || !(await bcrypt.compare(current, user.passwordHash))) throw new UnauthorizedException('La contraseña actual no es correcta');
     await this.users.update(user.id, { passwordHash: await bcrypt.hash(next, 10) });
     return { ok: true, message: 'Contraseña actualizada' };
+  }
+
+  /**
+   * Un solo guardado para correo y contraseña. La contraseña actual solo se exige para cambiar la contraseña.
+   * Solo el administrador puede cambiar su correo (los demás lo verifican al registrarse).
+   */
+  async updateAccount(userId: number, dto: { currentPassword?: string; email?: string; newPassword?: string }) {
+    const user = await this.users.findByEmailWithSecrets((await this.users.getOrFail(userId)).email);
+    if (!user) throw new UnauthorizedException();
+    if (dto.newPassword) {
+      if (!dto.currentPassword || !(await bcrypt.compare(dto.currentPassword, user.passwordHash))) throw new UnauthorizedException('La contraseña actual no es correcta');
+    }
+
+    const patch: Partial<User> = {};
+    const cambios: string[] = [];
+    const email = dto.email?.trim().toLowerCase();
+    if (email && email !== user.email) {
+      if (user.role !== UserRole.ADMIN) throw new ForbiddenException('Por ahora solo el administrador puede cambiar su correo. Escríbenos y lo cambiamos por ti.');
+      await this.ensureEmailFree(email);
+      patch.email = email;
+      cambios.push('correo');
+    }
+    if (dto.newPassword) {
+      patch.passwordHash = await bcrypt.hash(dto.newPassword, 10);
+      cambios.push('contraseña');
+    }
+    if (!cambios.length) return { ok: true, message: 'No había nada que cambiar', user: await this.me(user.id) };
+    await this.users.update(user.id, patch);
+    return { ok: true, message: `Se actualizó tu ${cambios.join(' y ')}`, user: await this.me(user.id) };
   }
 
   private async displayName(user: User): Promise<string> {

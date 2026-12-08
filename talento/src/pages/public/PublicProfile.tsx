@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { MapPin, Mic, BadgeCheck } from 'lucide-react';
+import { MapPin, BadgeCheck, Calendar, Code2, Quote } from 'lucide-react';
 import { Github, Linkedin } from '../../components/BrandIcons';
 import publicService from '../../services/publicService';
 import type { PublicJunior } from '../../services/publicService';
@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { Avatar, Empty, Level, Score, StackChips, fmtDate } from '../../components/ui';
 import { Loading } from '../../components/Loading';
 import { ContactButton } from '../../components/ContactButton';
+import { countryLabel, levelLabel } from '../../data/stack';
 
 export function PublicProfile() {
   const { slug = '' } = useParams();
@@ -33,24 +34,39 @@ export function PublicProfile() {
     <section className="container py-10 md:py-14">
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="grid gap-6">
-          <header className="card card--pad-lg reveal">
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-              <Avatar src={p.photoUrl} name={p.fullName} size="lg" />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="font-head text-3xl font-semibold">{p.fullName}</h1>
-                  {p.score !== null && <BadgeCheck className="text-forest" size={22} aria-label="Evaluado" />}
+          <header className="pp reveal">
+            <div className="pp__cover"><span className="pp__glow pp__glow--a" /><span className="pp__glow pp__glow--b" /></div>
+            <div className="pp__body">
+              <div className="pp__top">
+                <Avatar src={p.photoUrl} name={p.fullName} size="lg" className="pp__photo" />
+                <div className="pp__id">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="pp__name">{p.fullName}</h1>
+                    {p.score !== null && <span className="chip chip--ok"><BadgeCheck size={14} /> Evaluado</span>}
+                  </div>
+                  <p className="pp__meta"><MapPin size={15} /> {countryLabel(p.country)}<span className="pp__dot" /><Calendar size={15} /> Desde {fmtDate(p.memberSince)}</p>
                 </div>
-                <p className="mt-1 flex items-center gap-1.5 text-ink-2"><MapPin size={16} /> {p.city ? `${p.city}, ` : ''}{p.country}</p>
-                <div className="mt-3"><StackChips items={p.stack} max={10} /></div>
-                {p.stackOther && <p className="mt-2 text-sm text-muted">También: {p.stackOther}</p>}
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {p.githubUrl && <a className="btn btn--ghost btn--sm" href={p.githubUrl} target="_blank" rel="noreferrer"><Github size={16} /> GitHub</a>}
-                  {p.linkedinUrl && <a className="btn btn--ghost btn--sm" href={p.linkedinUrl} target="_blank" rel="noreferrer"><Linkedin size={16} /> LinkedIn</a>}
+                <div className="pp__links">
+                  {p.githubUrl && <a className="btn btn--soft btn--sm" href={p.githubUrl} target="_blank" rel="noreferrer"><Github size={16} /> GitHub</a>}
+                  {p.linkedinUrl && <a className="btn btn--soft btn--sm" href={p.linkedinUrl} target="_blank" rel="noreferrer"><Linkedin size={16} /> LinkedIn</a>}
                 </div>
               </div>
+
+              <dl className="pp__stats">
+                <div><dt>Puntaje</dt><dd>{p.score ?? '—'}<small>/100</small></dd></div>
+                <div><dt>Nivel</dt><dd className="pp__stat-text">{p.level ? levelLabel(p.level) : 'Sin examen'}</dd></div>
+                <div><dt>Tecnologías</dt><dd>{p.stack.length}</dd></div>
+                <div><dt>Experiencia</dt><dd className="pp__stat-text">{p.cvSummary?.experienceYears ? `${p.cvSummary.experienceYears} año${p.cvSummary.experienceYears === 1 ? '' : 's'}` : 'Junior'}</dd></div>
+              </dl>
+
+              {p.bio && <blockquote className="pp__bio"><Quote size={18} className="pp__quote" /><p>{p.bio}</p></blockquote>}
+
+              <div className="pp__section">
+                <p className="pp__label"><Code2 size={14} /> Stack</p>
+                <StackChips items={p.stack} max={14} />
+                {p.stackOther && <p className="mt-2 text-sm text-muted">También: {p.stackOther}</p>}
+              </div>
             </div>
-            {p.bio && <p className="mt-5 text-ink-2">{p.bio}</p>}
           </header>
 
           {p.cvSummary && (
@@ -80,13 +96,6 @@ export function PublicProfile() {
                   <Score score={p.score} size="lg" />
                   <div className="text-left"><p className="text-xs font-bold uppercase tracking-[0.12em] text-muted">Nivel</p><Level level={p.level} /><p className="mt-1 text-xs text-muted">Evaluado el {fmtDate(p.lastExamAt)}</p></div>
                 </div>
-                {p.clipUrl && (
-                  <div className="mt-5 text-left">
-                    <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.12em] text-muted"><Mic size={14} /> Su mejor respuesta</p>
-                    <audio controls preload="none" src={p.clipUrl} className="w-full" />
-                    {p.highlightTranscript && <details className="mt-2 text-sm text-ink-2"><summary className="cursor-pointer font-bold text-forest">Ver transcripción</summary><p className="mt-2">{p.highlightTranscript}</p></details>}
-                  </div>
-                )}
               </>
             ) : (
               <p className="mt-3 text-sm text-muted">Todavía no presentó el examen.</p>

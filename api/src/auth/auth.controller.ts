@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { RegisterCompanyDto, RegisterJuniorDto } from './dto/register.dto';
-import { ChangePasswordDto, EmailDto, LoginDto, ResetPasswordDto, TokenDto } from './dto/login.dto';
+import { ChangePasswordDto, EmailDto, LoginDto, ResetPasswordDto, TokenDto, UpdateAccountDto } from './dto/login.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { GetUser } from '../common/decorators/get-user.decorator';
 import { User } from '../users/entities/user.entity';
@@ -65,5 +65,12 @@ export class AuthController {
   @Post('change-password')
   changePassword(@GetUser() user: User, @Body() dto: ChangePasswordDto) {
     return this.auth.changePassword(user.id, dto.currentPassword, dto.newPassword);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Patch('account')
+  updateAccount(@GetUser() user: User, @Body() dto: UpdateAccountDto) {
+    return this.auth.updateAccount(user.id, dto);
   }
 }

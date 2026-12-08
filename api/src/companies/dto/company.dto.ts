@@ -11,6 +11,11 @@ export class UpdateCompanyDto {
   website?: string | null;
   @IsOptional() @IsIn(['1-10', '11-50', '51-200', '201-500', '500+']) size?: string;
   @IsOptional() @IsString() @Length(3, 80) contactName?: string;
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' && value.trim() === '' ? null : value))
+  @ValidateIf((_, v) => v !== null)
+  @IsString() @MaxLength(600, { message: 'La descripción no puede pasar de 600 caracteres' })
+  about?: string | null;
 }
 
 export class SearchQueryDto {

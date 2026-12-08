@@ -18,6 +18,7 @@ import { CreditsModule } from './credits/credits.module';
 import { ContactsModule } from './contacts/contacts.module';
 import { PublicModule } from './public/public.module';
 import { AdminModule } from './admin/admin.module';
+import { PaypalModule } from './credits/paypal.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -33,6 +34,7 @@ import { HealthController } from './health.controller';
     StorageModule,
     AiModule,
     SettingsModule,
+    PaypalModule,
     JuniorsModule,
     ExamsModule,
     CompaniesModule,

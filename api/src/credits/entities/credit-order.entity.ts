@@ -3,6 +3,7 @@ import { Company } from '../../companies/entities/company.entity';
 
 export enum PaymentMethod {
   PAYPAL = 'paypal',
+  /** Histórico: ya no se crean pedidos por transferencia. */
   MANUAL = 'manual',
 }
 
@@ -44,7 +45,7 @@ export class CreditOrder {
   @Column({ type: 'enum', enum: OrderStatus, default: OrderStatus.PENDING })
   status: OrderStatus;
 
-  /** Referencia visible para la empresa (ej. TAL-000012) y para conciliar transferencias. */
+  /** Referencia visible para la empresa (ej. TAL-000012); también va como custom_id a PayPal. */
   @Column({ type: 'varchar', length: 30, nullable: true })
   reference: string | null;
 

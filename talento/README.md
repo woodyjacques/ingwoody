@@ -7,7 +7,7 @@ Interfaz de **talento.ingwoody.com**. React 19 + TypeScript + Tailwind v4, con e
 ```bash
 cd talento
 npm install
-cp .env.example .env      # VITE_API_URL=http://localhost:4010
+# .env ya trae VITE_BACKEND_URL (dev) y VITE_BACKEND_URL_PROD (producción); se elige según el modo de Vite
 npm run dev               # http://localhost:5174
 npm run build             # genera dist/
 ```
@@ -18,7 +18,7 @@ Necesita el API corriendo (ver `../api/README.md`).
 
 1. Netlify → **Add new site → Import from Git** → repo `woodyjacques/ingwoody`.
 2. **Base directory:** `talento` · **Build command:** `npm run build` · **Publish directory:** `talento/dist` (el `netlify.toml` de esta carpeta ya lo define).
-3. **Environment variables:** `VITE_API_URL=https://api.talento.ingwoody.com`.
+3. No hace falta definir variables en Netlify: `.env` va en el repo y en producción se usan las `*_PROD`.
 4. **Domain management → Add domain:** `talento.ingwoody.com`. Como la zona `ingwoody.com` ya está en Netlify DNS, Netlify crea el registro solo y emite el certificado.
 
 Cada `git push` a `main` vuelve a desplegar. Para que el sitio de ingwoody.com no se reconstruya por cambios solo en `talento/` o `api/`, en cada sitio puedes definir *Build settings → Ignore builds* con `git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':!talento' ':!api'` (sitio principal) y `git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- talento` (sitio Talento).
@@ -30,6 +30,6 @@ Cada `git push` a `main` vuelve a desplegar. Para que el sitio de ingwoody.com n
 - Empresa: `/empresa`, `/empresa/buscar`, `/empresa/guardados`, `/empresa/contactos`, `/empresa/creditos`, `/empresa/cuenta`
 - Admin: `/admin`, `/admin/juniors`, `/admin/empresas`, `/admin/examenes`, `/admin/pedidos`, `/admin/contactos`, `/admin/configuracion`
 
-## Examen hablado
+## Examen técnico
 
-Graba con `MediaRecorder` y transcribe en vivo con la Web Speech API (Chrome, Edge, Safari). Si el navegador no transcribe, se graba el audio igual y la persona puede escribir su respuesta. El audio se sube al API al terminar cada pregunta (máximo 3 MB).
+Selección múltiple: la IA genera 10 preguntas con 4 opciones según el stack del junior; el API entrega una pregunta a la vez (sin la respuesta correcta), controla el tiempo por pregunta y corrige en el servidor al terminar. El resultado muestra la opción elegida, la correcta y una explicación por pregunta.

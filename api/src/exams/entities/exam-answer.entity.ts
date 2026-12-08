@@ -1,12 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { Exam } from './exam.entity';
 
-export interface Rubric {
-  correctitud: number;
-  claridad: number;
-  profundidad: number;
-}
-
 @Entity('exam_answers')
 @Index(['examId', 'idx'], { unique: true })
 export class ExamAnswer {
@@ -36,11 +30,13 @@ export class ExamAnswer {
   @Column({ type: 'datetime', nullable: true })
   answeredAt: Date | null;
 
-  @Column({ type: 'text', nullable: true })
-  transcript: string | null;
+  /** Índice de la opción elegida (null = no respondió a tiempo). */
+  @Column({ type: 'int', nullable: true })
+  choice: number | null;
 
-  @Column({ type: 'varchar', length: 255, nullable: true })
-  audioKey: string | null;
+  /** Se fija al calificar. */
+  @Column({ type: 'boolean', nullable: true })
+  isCorrect: boolean | null;
 
   @Column({ type: 'int', nullable: true })
   durationSec: number | null;
@@ -48,14 +44,9 @@ export class ExamAnswer {
   @Column({ type: 'int', nullable: true })
   score: number | null;
 
-  @Column({ type: 'simple-json', nullable: true })
-  rubric: Rubric | null;
-
+  /** Explicación de la respuesta correcta (se copia de la pregunta al calificar). */
   @Column({ type: 'text', nullable: true })
   feedback: string | null;
-
-  @Column({ type: 'boolean', default: false })
-  isHighlight: boolean;
 
   @Column({ type: 'boolean', default: false })
   timedOut: boolean;

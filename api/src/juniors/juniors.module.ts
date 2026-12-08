@@ -5,10 +5,9 @@ import { ProfileView } from './entities/profile-view.entity';
 import { JuniorsService } from './juniors.service';
 import { JuniorsController } from './juniors.controller';
 import { Contact } from '../contacts/entities/contact.entity';
-import { ExamAnswer } from '../exams/entities/exam-answer.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([JuniorProfile, ProfileView, Contact, ExamAnswer])],
+  imports: [TypeOrmModule.forFeature([JuniorProfile, ProfileView, Contact])],
   controllers: [JuniorsController],
   providers: [JuniorsService],
   exports: [JuniorsService, TypeOrmModule],

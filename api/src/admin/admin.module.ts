@@ -9,12 +9,16 @@ import { Company } from '../companies/entities/company.entity';
 import { Exam } from '../exams/entities/exam.entity';
 import { Contact } from '../contacts/entities/contact.entity';
 import { CreditOrder } from '../credits/entities/credit-order.entity';
+import { CreditTransaction } from '../credits/entities/credit-transaction.entity';
+import { SavedCandidate } from '../companies/entities/saved-candidate.entity';
+import { AiUsage } from '../ai/entities/ai-usage.entity';
+import { ExamAnswer } from '../exams/entities/exam-answer.entity';
 import { ExamsModule } from '../exams/exams.module';
 import { CreditsModule } from '../credits/credits.module';
 import { ContactsModule } from '../contacts/contacts.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User, JuniorProfile, ProfileView, Company, Exam, Contact, CreditOrder]), ExamsModule, CreditsModule, ContactsModule],
+  imports: [TypeOrmModule.forFeature([User, JuniorProfile, ProfileView, Company, Exam, ExamAnswer, Contact, CreditOrder, CreditTransaction, SavedCandidate, AiUsage]), ExamsModule, CreditsModule, ContactsModule],
   controllers: [AdminController],
   providers: [AdminService],
 })

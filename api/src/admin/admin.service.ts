@@ -1,6 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { User, UserRole, UserStatus } from '../users/entities/user.entity';
 import { JuniorProfile } from '../juniors/entities/junior-profile.entity';
 import { Company } from '../companies/entities/company.entity';
@@ -8,6 +8,9 @@ import { Exam, ExamStatus } from '../exams/entities/exam.entity';
 import { Contact, ContactStatus } from '../contacts/entities/contact.entity';
 import { CreditOrder, OrderStatus } from '../credits/entities/credit-order.entity';
 import { ProfileView } from '../juniors/entities/profile-view.entity';
+import { CreditTransaction } from '../credits/entities/credit-transaction.entity';
+import { SavedCandidate } from '../companies/entities/saved-candidate.entity';
+import { AiUsage } from '../ai/entities/ai-usage.entity';
 import { ExamsService } from '../exams/exams.service';
 import { StorageService } from '../storage/storage.service';
 import { AiService } from '../ai/ai.service';
@@ -25,6 +28,10 @@ export class AdminService {
     @InjectRepository(Contact) private readonly contacts: Repository<Contact>,
     @InjectRepository(CreditOrder) private readonly orders: Repository<CreditOrder>,
     @InjectRepository(ProfileView) private readonly views: Repository<ProfileView>,
+    @InjectRepository(CreditTransaction) private readonly ledger: Repository<CreditTransaction>,
+    @InjectRepository(SavedCandidate) private readonly saved: Repository<SavedCandidate>,
+    @InjectRepository(AiUsage) private readonly aiUsage: Repository<AiUsage>,
+    private readonly dataSource: DataSource,
     private readonly examsService: ExamsService,
     private readonly storage: StorageService,
     private readonly ai: AiService,
@@ -61,7 +68,7 @@ export class AdminService {
       views,
       contacts: { sent: contactsSent, accepted: contactsAccepted, rejected: contactsRejected, noResponse: contactsNoResponse, acceptanceRate: responded ? Math.round((contactsAccepted / responded) * 100) : 0 },
       credits: { ordersPaid, sold: creditsSold, revenueUsd: revenue, pendingOrders },
-      services: { email: this.email.isConfigured(), storage: this.storage.isConfigured(), ai: this.ai.isConfigured(), aiModel: this.ai.model },
+      services: { email: this.email.isConfigured(), emailProvider: this.email.provider, emailUsage: this.email.usage(), storage: this.storage.isConfigured(), ai: this.ai.isConfigured(), aiModel: this.ai.model },
     };
   }
 
@@ -90,7 +97,13 @@ export class AdminService {
       isVerified: p.user.isVerified,
       photoUrl: await this.storage.urlFor(p.photoKey),
       cvUrl: await this.storage.urlFor(p.cvKey),
-      clipUrl: await this.storage.urlFor(p.highlightClipKey),
+      examPolicy: {
+        cooldownDays: p.examCooldownDays,
+        generalCooldownDays: await this.examsService.settings.getNumber('exam.cooldownDays', this.examsService.defaultCooldownDays),
+        effectiveCooldownDays: await this.examsService.cooldownDaysFor(p),
+        retakeAt: p.examRetakeAt,
+        nextAllowedAt: await this.examsService.nextAllowedFor(p),
+      },
       exams: exams.map((e) => ({ id: e.id, status: e.status, score: e.score, level: e.level, tabSwitches: e.tabSwitches, flags: e.flags, createdAt: e.createdAt, submittedAt: e.submittedAt })),
       contacts: contacts.map((c) => ({ id: c.id, status: c.status, company: c.company.name, createdAt: c.createdAt })),
     };
@@ -109,7 +122,7 @@ export class AdminService {
       total,
       page,
       pages: Math.max(1, Math.ceil(total / PAGE)),
-      items: rows.map((c) => ({ id: c.id, userId: c.userId, name: c.name, email: c.user.email, contactName: c.contactName, country: c.country, size: c.size, website: c.website, credits: c.credits, contacts: byId.get(c.id) || 0, status: c.user.status, isVerified: c.user.isVerified, createdAt: c.createdAt, lastSearch: c.lastSearch })),
+      items: await Promise.all(rows.map(async (c) => ({ id: c.id, userId: c.userId, name: c.name, logoUrl: await this.storage.urlFor(c.logoKey), about: c.about, email: c.user.email, contactName: c.contactName, country: c.country, size: c.size, website: c.website, credits: c.credits, contacts: byId.get(c.id) || 0, status: c.user.status, isVerified: c.user.isVerified, createdAt: c.createdAt, lastSearch: c.lastSearch }))),
     };
   }
 
@@ -129,7 +142,7 @@ export class AdminService {
     const exam = await this.exams.findOne({ where: { id }, relations: { answers: true, junior: { user: true } } });
     if (!exam) throw new NotFoundException('Examen no encontrado');
     exam.answers.sort((a, b) => a.idx - b.idx);
-    const detail = await this.examsService.detail(exam, true);
+    const detail = this.examsService.detail(exam);
     return { ...detail, junior: { id: exam.junior.id, fullName: exam.junior.fullName, slug: exam.junior.slug, email: exam.junior.user.email, stack: exam.junior.stack } };
   }
 
@@ -144,17 +157,70 @@ export class AdminService {
   }
 
   /** Permite repetir el examen antes de los 30 días (borra la fecha del último examen). */
+  examRetakes(status?: string) {
+    return this.examsService.allRetakeOrders(status);
+  }
+
+  /** Permite repetir ahora mismo: cierra un examen en curso y fija la excepción a este momento. */
   async allowRetake(juniorId: number) {
     const p = await this.juniors.findOneBy({ id: juniorId });
     if (!p) throw new NotFoundException('Junior no encontrado');
     await this.exams.update({ juniorId, status: ExamStatus.IN_PROGRESS }, { status: ExamStatus.EXPIRED });
-    p.lastExamAt = null;
+    p.examRetakeAt = new Date();
     await this.juniors.save(p);
     return { ok: true, message: `${p.fullName} ya puede presentar el examen de nuevo` };
+  }
+
+  /** Espera propia del junior (días) y/o fecha puntual desde la que puede repetir. */
+  async setExamPolicy(juniorId: number, dto: { cooldownDays?: number | null; retakeAt?: string | null }) {
+    const p = await this.juniors.findOneBy({ id: juniorId });
+    if (!p) throw new NotFoundException('Junior no encontrado');
+    if (dto.cooldownDays !== undefined) p.examCooldownDays = dto.cooldownDays;
+    if (dto.retakeAt !== undefined) p.examRetakeAt = dto.retakeAt ? new Date(dto.retakeAt) : null;
+    await this.juniors.save(p);
+    const next = await this.examsService.nextAllowedFor(p);
+    return { ok: true, message: next && next > new Date() ? `Podrá repetir a partir del ${next.toLocaleDateString('es')}` : 'Ya puede repetir el examen', nextAllowedAt: next };
   }
 
   async verifyUser(userId: number) {
     await this.users.update({ id: userId }, { isVerified: true, verificationToken: null, verificationExpires: null });
     return { ok: true };
+  }
+
+  /**
+   * Elimina por completo una cuenta (junior o empresa) con todo lo asociado:
+   * perfil, exámenes y respuestas, contactos, pedidos, movimientos de créditos, guardados, vistas
+   * y los archivos (foto, CV). No se puede eliminar a un administrador.
+   */
+  async deleteUser(userId: number, actingAdminId: number) {
+    const user = await this.users.findOne({ where: { id: userId }, relations: { junior: true, company: true } });
+    if (!user) throw new NotFoundException('Usuario no encontrado');
+    if (user.role === UserRole.ADMIN || user.id === actingAdminId) throw new ForbiddenException('No se puede eliminar una cuenta de administrador');
+
+    const keys: (string | null)[] = [];
+    const label = user.junior?.fullName || user.company?.name || user.email;
+
+    await this.dataSource.transaction(async (m) => {
+      if (user.junior) {
+        const j = user.junior;
+        keys.push(j.photoKey, j.cvKey);
+        await m.delete(SavedCandidate, { juniorId: j.id });
+        await m.delete(ProfileView, { profileId: j.id });
+      }
+      if (user.company) {
+        const c = user.company;
+        keys.push(c.logoKey);
+        await m.delete(SavedCandidate, { companyId: c.id });
+        await m.delete(ProfileView, { companyId: c.id });
+        await m.delete(CreditTransaction, { companyId: c.id });
+      }
+      await m.update(AiUsage, { userId: user.id }, { userId: null });
+      // users → junior_profiles / companies → exams, exam_answers, contacts, credit_orders se borran en cascada.
+      await m.delete(User, { id: user.id });
+    });
+
+    // Archivos: fuera de la transacción y sin bloquear si alguno falla.
+    await Promise.all(keys.filter(Boolean).map((k) => this.storage.delete(k)));
+    return { ok: true, message: `Cuenta de ${label} eliminada` };
   }
 }

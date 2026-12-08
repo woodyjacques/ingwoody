@@ -1,46 +1,65 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Camera, Eye, EyeOff, FileText, Sparkles, Trash2, Upload } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Camera, Check, Eye, EyeOff, FileText, Sparkles, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import juniorService from '../../services/juniorService';
 import type { MyProfile } from '../../services/juniorService';
 import { errorMessage } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { Avatar, Field, Input, Modal, Select, Textarea, fmtDate } from '../../components/ui';
+import { Avatar, Field, Input, Textarea, fmtDate } from '../../components/ui';
 import { Loading } from '../../components/Loading';
-import { COUNTRIES, STACK_OPTIONS, stackLabel } from '../../data/stack';
+import { Stepper } from '../../components/Stepper';
+import { STACK_OPTIONS, stackLabel } from '../../data/stack';
+import { CountrySelect } from '../../components/CountrySelect';
+import { GithubField } from '../../components/GithubField';
+
+/** Pasos del perfil; el hash de la URL (#foto, #enlaces, #stack, #cv) abre uno directamente. */
+const STEP_IDS = ['foto', 'enlaces', 'stack', 'cv'] as const;
+const stepFromHash = (hash: string) => Math.max(0, STEP_IDS.indexOf(hash.replace('#', '') as typeof STEP_IDS[number]));
 
 export function JuniorProfilePage() {
   const [p, setP] = useState<MyProfile | null>(null);
-  const [f, setF] = useState({ fullName: '', country: '', city: '', stack: [] as string[], stackOther: '', githubUrl: '', linkedinUrl: '', bio: '' });
+  const [f, setF] = useState({ fullName: '', country: '', stack: [] as string[], stackOther: '', githubUrl: '', linkedinUrl: '', bio: '' });
   const [busy, setBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [cvBusy, setCvBusy] = useState(false);
-  const [delOpen, setDelOpen] = useState(false);
-  const [delText, setDelText] = useState('');
+  const [ghOk, setGhOk] = useState(true);
+  const location = useLocation();
+  const [step, setStep] = useState(() => stepFromHash(location.hash));
   const photoRef = useRef<HTMLInputElement>(null);
   const cvRef = useRef<HTMLInputElement>(null);
-  const { refresh, logout } = useAuth();
+  const { refresh } = useAuth();
   const navigate = useNavigate();
 
   const load = (data: MyProfile) => {
     setP(data);
-    setF({ fullName: data.fullName, country: data.country, city: data.city || '', stack: data.stack || [], stackOther: data.stackOther || '', githubUrl: data.githubUrl || '', linkedinUrl: data.linkedinUrl || '', bio: data.bio || '' });
+    setF({ fullName: data.fullName, country: data.country, stack: data.stack || [], stackOther: data.stackOther || '', githubUrl: data.githubUrl || '', linkedinUrl: data.linkedinUrl || '', bio: data.bio || '' });
   };
   useEffect(() => { juniorService.me().then(load).catch((e) => toast.error(errorMessage(e))); }, []);
-  useEffect(() => { if (p && location.hash === '#cv') document.getElementById('cv')?.scrollIntoView({ behavior: 'smooth' }); }, [p]);
+  useEffect(() => { if (location.hash) setStep(stepFromHash(location.hash)); }, [location.hash]);
 
   if (!p) return <Loading full />;
 
+  const steps = [
+    { id: 'foto', label: 'Foto y datos', done: Boolean(p.photoUrl && p.fullName && p.country) },
+    { id: 'enlaces', label: 'Enlaces', done: Boolean(p.githubUrl) },
+    { id: 'stack', label: 'Stack y bio', done: Boolean(p.stack?.length && p.bio) },
+    { id: 'cv', label: 'CV', done: Boolean(p.cvUrl) },
+  ];
+  const go = (i: number) => { setStep(Math.min(Math.max(i, 0), steps.length - 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const toggle = (k: string) => setF((s) => ({ ...s, stack: s.stack.includes(k) ? s.stack.filter((x) => x !== k) : s.stack.length >= 15 ? s.stack : [...s.stack, k] }));
 
+  /** Guarda los datos del formulario y, si va bien, avanza al paso siguiente. */
   const save = async (e: FormEvent) => {
-    e.preventDefault(); setBusy(true);
+    e.preventDefault();
+    if (step === 1 && !ghOk) { toast.error('Revisa tu usuario de GitHub'); return; }
+    setBusy(true);
     try {
-      load(await juniorService.update({ ...f, city: f.city || undefined, stackOther: f.stackOther, githubUrl: f.githubUrl, linkedinUrl: f.linkedinUrl, bio: f.bio }));
+      load(await juniorService.update({ ...f, stackOther: f.stackOther, githubUrl: f.githubUrl, linkedinUrl: f.linkedinUrl, bio: f.bio }));
       await refresh();
-      toast.success('Perfil guardado');
+      toast.success('Guardado');
+      if (step < steps.length - 1) go(step + 1);
     } catch (err) { toast.error(errorMessage(err)); } finally { setBusy(false); }
   };
 
@@ -69,22 +88,30 @@ export function JuniorProfilePage() {
     try { const r = await juniorService.setVisibility(!p.isPublic); setP({ ...p, isPublic: r.isPublic }); toast.success(r.isPublic ? 'Tu perfil es visible' : 'Tu perfil está oculto'); } catch (err) { toast.error(errorMessage(err)); }
   };
 
-  const remove = async () => {
-    try { await juniorService.deleteAccount(); logout(); toast.success('Cuenta eliminada'); navigate('/'); } catch (err) { toast.error(errorMessage(err)); }
-  };
+  const nav = (
+    <div className="mt-2 flex items-center justify-between gap-2 border-t border-line pt-4">
+      <button type="button" className="btn btn--ghost" onClick={() => go(step - 1)} disabled={step === 0}><ArrowLeft size={16} /> Atrás</button>
+      {step < steps.length - 1
+        ? <button className="btn btn--primary" disabled={busy}>{busy ? 'Guardando…' : <>Guardar y continuar <ArrowRight size={16} /></>}</button>
+        : <button type="button" className="btn btn--primary" onClick={() => navigate('/junior')}><Check size={16} /> Terminar</button>}
+    </div>
+  );
 
   return (
     <div className="grid gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div><span className="eyebrow">Mi perfil</span><h1 className="font-head text-3xl font-semibold">Así te verán las empresas</h1></div>
+        <div><span className="eyebrow">Mi perfil</span><h1 className="font-head text-3xl font-semibold">Completa tu perfil</h1><p className="lead">Paso {step + 1} de {steps.length}. Puedes volver a cualquier paso cuando quieras.</p></div>
         <button className={`btn btn--sm ${p.isPublic ? 'btn--ghost' : 'btn--soft'}`} onClick={toggleVisibility}>{p.isPublic ? <><Eye size={16} /> Visible</> : <><EyeOff size={16} /> Oculto</>}</button>
       </header>
 
       {!p.storageReady && <p className="alert alert--warn">La subida de archivos (foto, CV) estará disponible cuando se configure el almacenamiento.</p>}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+      <Stepper steps={steps} current={step} onSelect={go} />
+
+      {step === 0 && (
         <form onSubmit={save} className="card card--pad-lg grid gap-5">
-          <div className="flex items-center gap-4">
+          <div><h2 className="text-xl">Foto y datos básicos</h2><p className="mt-1 text-sm text-muted">Lo primero que ve una empresa: tu cara y tu nombre.</p></div>
+          <div className="flex flex-wrap items-center gap-4">
             <Avatar src={p.photoUrl} name={p.fullName} size="lg" />
             <div>
               <p className="font-bold">Foto de perfil</p>
@@ -93,71 +120,65 @@ export function JuniorProfilePage() {
               <button type="button" className="btn btn--soft btn--sm mt-2" onClick={() => photoRef.current?.click()} disabled={photoBusy || !p.storageReady}><Camera size={16} /> {photoBusy ? 'Subiendo…' : p.photoUrl ? 'Cambiar foto' : 'Subir foto'}</button>
             </div>
           </div>
-
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Nombre completo"><Input required minLength={3} value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} /></Field>
-            <Field label="País"><Select value={f.country} onChange={(e) => setF({ ...f, country: e.target.value })}>{[...new Set([f.country, ...COUNTRIES])].filter(Boolean).map((c) => <option key={c}>{c}</option>)}</Select></Field>
-            <Field label="Ciudad"><Input value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
-            <Field label="GitHub" hint="Obligatorio para publicar tu perfil."><Input type="url" placeholder="https://github.com/usuario" value={f.githubUrl} onChange={(e) => setF({ ...f, githubUrl: e.target.value })} /></Field>
-            <Field label="LinkedIn (opcional)"><Input type="url" placeholder="https://linkedin.com/in/usuario" value={f.linkedinUrl} onChange={(e) => setF({ ...f, linkedinUrl: e.target.value })} /></Field>
+            <Field label="País"><CountrySelect required value={f.country} onChange={(c) => setF({ ...f, country: c })} /></Field>
           </div>
+          {nav}
+        </form>
+      )}
 
+      {step === 1 && (
+        <form onSubmit={save} className="card card--pad-lg grid gap-5">
+          <div><h2 className="text-xl">Enlaces</h2><p className="mt-1 text-sm text-muted">Tu GitHub es obligatorio para publicar el perfil; LinkedIn es opcional.</p></div>
+          <GithubField value={f.githubUrl} onChange={(url) => setF((s) => (s.githubUrl === url ? s : { ...s, githubUrl: url }))} onValidity={setGhOk} hint="Obligatorio para publicar tu perfil." />
+          <Field label="LinkedIn (opcional)"><Input type="url" placeholder="https://linkedin.com/in/usuario" value={f.linkedinUrl} onChange={(e) => setF({ ...f, linkedinUrl: e.target.value })} /></Field>
+          {nav}
+        </form>
+      )}
+
+      {step === 2 && (
+        <form onSubmit={save} className="card card--pad-lg grid gap-5">
+          <div><h2 className="text-xl">Stack y bio</h2><p className="mt-1 text-sm text-muted">Con tu stack generamos las preguntas del examen.</p></div>
           <div>
             <p className="field__label">Tu stack <span className="text-muted">({f.stack.length}/15)</span></p>
-            <p className="field__hint mb-2">Elige lo que sabes usar. Con esto generamos las preguntas del examen.</p>
+            <p className="field__hint mb-2">Elige lo que sabes usar.</p>
             <div className="flex flex-wrap gap-1.5">
               {STACK_OPTIONS.map((k) => <button type="button" key={k} className={`chip ${f.stack.includes(k) ? 'chip--on' : ''}`} onClick={() => toggle(k)} aria-pressed={f.stack.includes(k)}>{stackLabel(k)}</button>)}
             </div>
-            <Field label="Otras tecnologías (texto libre)"><Input className="mt-2" placeholder="Ej.: Prisma, Socket.io, Unity" value={f.stackOther} onChange={(e) => setF({ ...f, stackOther: e.target.value })} /></Field>
           </div>
-
-          <Field label="Bio corta" hint={`${f.bio.length}/600 · qué te apasiona, qué buscas, qué has construido.`}><Textarea maxLength={600} rows={4} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} /></Field>
-
-          <div className="flex justify-end"><button className="btn btn--primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar cambios'}</button></div>
+          <Field label="Otras tecnologías (texto libre)"><Input placeholder="Ej.: Prisma, Socket.io, Unity" value={f.stackOther} onChange={(e) => setF({ ...f, stackOther: e.target.value })} /></Field>
+          <Field label="Bio corta" hint={`${f.bio.length}/600 · qué te apasiona, qué buscas, qué has construido.`}><Textarea maxLength={600} rows={5} value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} /></Field>
+          {nav}
         </form>
+      )}
 
-        <div className="grid gap-4 self-start">
-          <section id="cv" className="card card--pad-lg">
-            <span className="eyebrow"><FileText size={14} /> CV en PDF</span>
-            <p className="mt-2 text-sm text-ink-2">La IA lo lee, extrae tu stack y proyectos y te da 3 sugerencias de mejora. Máximo 5 MB.</p>
-            <input ref={cvRef} type="file" accept="application/pdf" className="hidden" onChange={(e) => onCv(e.target.files?.[0])} />
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className="btn btn--primary btn--sm" onClick={() => cvRef.current?.click()} disabled={cvBusy || !p.storageReady}><Upload size={16} /> {cvBusy ? 'Analizando…' : p.cvUrl ? 'Reemplazar CV' : 'Subir CV'}</button>
-              {p.cvUrl && <a className="btn btn--ghost btn--sm" href={p.cvUrl} target="_blank" rel="noreferrer">Ver PDF</a>}
-            </div>
-            {p.cvSummary && (
-              <div className="mt-4 grid gap-3">
-                <div className="panel">
-                  <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.12em] text-forest"><Sparkles size={14} /> Sugerencias de la IA</p>
-                  <ol className="mt-2 grid gap-2 text-sm text-ink-2">{p.cvSummary.suggestions.map((s, i) => <li key={i} className="flex gap-2"><span className="font-bold text-forest">{i + 1}.</span>{s}</li>)}</ol>
-                </div>
-                <details className="text-sm text-ink-2"><summary className="cursor-pointer font-bold text-forest">Ver resumen extraído</summary><p className="mt-2">{p.cvSummary.summary}</p><p className="mt-2"><strong>Experiencia:</strong> {p.cvSummary.experience}</p><p className="mt-1"><strong>Formación:</strong> {p.cvSummary.education}</p></details>
+      {step === 3 && (
+        <section id="cv" className="card card--pad-lg grid gap-5">
+          <div><h2 className="flex items-center gap-2 text-xl"><FileText size={20} /> CV en PDF</h2><p className="mt-1 text-sm text-muted">La IA lo lee, extrae tu stack y proyectos y te da 3 sugerencias de mejora. Solo PDF, máximo 5 MB.</p></div>
+          <input ref={cvRef} type="file" accept="application/pdf" className="hidden" onChange={(e) => onCv(e.target.files?.[0])} />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn--primary" onClick={() => cvRef.current?.click()} disabled={cvBusy || !p.storageReady}><Upload size={16} /> {cvBusy ? 'Analizando…' : p.cvUrl ? 'Reemplazar CV' : 'Subir CV'}</button>
+            {p.cvUrl && <a className="btn btn--ghost" href={p.cvUrl} target="_blank" rel="noreferrer">Ver PDF</a>}
+          </div>
+          {p.cvSummary && (
+            <div className="grid gap-3">
+              <div className="panel">
+                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.12em] text-forest"><Sparkles size={14} /> Sugerencias de la IA</p>
+                <ol className="mt-2 grid gap-2 text-sm text-ink-2">{p.cvSummary.suggestions.map((s, i) => <li key={i} className="flex gap-2"><span className="font-bold text-forest">{i + 1}.</span>{s}</li>)}</ol>
               </div>
-            )}
-          </section>
+              <details className="text-sm text-ink-2"><summary className="cursor-pointer font-bold text-forest">Ver resumen extraído</summary><p className="mt-2">{p.cvSummary.summary}</p><p className="mt-2"><strong>Experiencia:</strong> {p.cvSummary.experience}</p><p className="mt-1"><strong>Formación:</strong> {p.cvSummary.education}</p></details>
+            </div>
+          )}
+          {nav}
+        </section>
+      )}
 
-          <section className="card">
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted">Datos privados</p>
-            <p className="mt-1 text-sm text-ink-2">Tu correo y tu fecha de nacimiento nunca se muestran. Las empresas solo reciben tu correo si aceptas un contacto.</p>
-            <p className="mt-2 text-xs text-muted">Miembro desde {fmtDate(p.createdAt)}</p>
-          </section>
-
-          <section className="card border-danger/30">
-            <p className="font-bold text-danger">Eliminar mi cuenta</p>
-            <p className="mt-1 text-sm text-ink-2">Borra tu perfil, tus archivos, tus exámenes y tus contactos. No se puede deshacer.</p>
-            <button type="button" className="btn btn--danger btn--sm mt-3" onClick={() => setDelOpen(true)}><Trash2 size={16} /> Eliminar cuenta</button>
-          </section>
-        </div>
-      </div>
-
-      <Modal open={delOpen} onClose={() => setDelOpen(false)} title="¿Eliminar tu cuenta?">
-        <p className="text-ink-2">Se borrarán todos tus datos y archivos de inmediato. Escribe <strong>ELIMINAR</strong> para confirmar.</p>
-        <Input className="mt-3" value={delText} onChange={(e) => setDelText(e.target.value)} placeholder="ELIMINAR" />
-        <div className="mt-4 flex justify-end gap-2">
-          <button className="btn btn--ghost" onClick={() => setDelOpen(false)}>Cancelar</button>
-          <button className="btn btn--danger" disabled={delText !== 'ELIMINAR'} onClick={remove}>Eliminar definitivamente</button>
-        </div>
-      </Modal>
+      <section className="card">
+        <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted">Datos privados</p>
+        <p className="mt-1 text-sm text-ink-2">Tu correo y tu fecha de nacimiento nunca se muestran. Las empresas solo reciben tu correo si aceptas un contacto.</p>
+        <p className="mt-2 text-xs text-muted">Miembro desde {fmtDate(p.createdAt)}</p>
+      </section>
     </div>
   );
 }

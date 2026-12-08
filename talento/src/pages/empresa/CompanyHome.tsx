@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Coins } from 'lucide-react';
+import { Search, Coins, Building2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import companyService from '../../services/companyService';
 import type { MyCompany } from '../../services/companyService';
@@ -31,6 +31,7 @@ export function CompanyHome() {
         <Stat label="Aceptados" value={c.stats.accepted} hint={c.stats.contacts ? `${Math.round((c.stats.accepted / c.stats.contacts) * 100)}% de aceptación` : undefined} />
         <Stat label="Guardados" value={c.stats.saved} />
       </div>
+      {(!c.logoUrl || !c.about) && <div className="alert alert--info flex flex-wrap items-center justify-between gap-2"><span>Completa el perfil de tu empresa con logo y una descripción: los juniors lo ven cuando los contactas.</span><Link to="/empresa/perfil" className="btn btn--soft btn--sm"><Building2 size={16} /> Completar perfil</Link></div>}
       {c.credits === 0 && <div className="alert alert--warn flex flex-wrap items-center justify-between gap-2"><span>No tienes créditos. Puedes buscar y guardar candidatos, pero para contactarlos necesitas al menos 1.</span><Link to="/empresa/creditos" className="btn btn--primary btn--sm">Ver paquetes</Link></div>}
       <section className="card card--pad-lg">
         <div className="flex items-center justify-between"><h2 className="text-xl">Últimos contactos</h2><Link to="/empresa/contactos" className="text-sm font-bold text-forest">Ver todos</Link></div>

@@ -1,5 +1,6 @@
-import { IsEmail, IsIn, IsISO8601, IsOptional, IsString, IsUrl, Length, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsIn, IsISO8601, IsOptional, IsString, IsUrl, Length, Matches, MaxLength, MinLength } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { GITHUB_PROFILE_RE, normalizeGithubUrl } from '../../common/utils/github';
 
 export class RegisterJuniorDto {
   @Transform(({ value }) => String(value).toLowerCase().trim())
@@ -29,9 +30,10 @@ export class RegisterJuniorDto {
   birthDate: string;
 
   @IsOptional()
+  @Transform(({ value }) => normalizeGithubUrl(value))
   @IsString()
   @MaxLength(255)
-  @IsUrl({ require_protocol: true }, { message: 'El enlace de GitHub no es válido' })
+  @Matches(GITHUB_PROFILE_RE, { message: 'El enlace de GitHub debe ser un perfil: https://github.com/usuario' })
   githubUrl?: string;
 }
 

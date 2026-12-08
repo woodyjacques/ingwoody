@@ -70,7 +70,7 @@ const es = {
   },
   reels: {
     eyebrow: "Reels", title: "Contenido corto y directo.",
-    text: "Tips rápidos de programación, IA y vida de ingeniero. Toca o pasa el cursor sobre un reel para detenerlo y reproducirlo.",
+    text: "Tips rápidos de programación, IA y vida de ingeniero. Pasa el cursor para ver un adelanto y toca para abrirlo en TikTok.",
     follow: "Seguir en TikTok", video: "Video de TikTok",
   },
   socials: {
@@ -79,7 +79,7 @@ const es = {
     desc: {
       tiktok: "Tips y contenido de programación", instagram: "Día a día y proyectos",
       youtube: "Tutoriales y desarrollo en video", facebook: "Noticias y comunidad", github: "Código abierto y repositorios",
-      workana: "Perfil freelance y proyectos", linktree: "Todos mis enlaces",
+      workana: "Perfil freelance y proyectos",
     },
   },
   contact: {
@@ -179,7 +179,7 @@ const en = {
   },
   reels: {
     eyebrow: "Reels", title: "Short and to the point.",
-    text: "Quick tips on programming, AI and engineering life. Tap or hover a reel to pause and play it.",
+    text: "Quick tips on programming, AI and engineering life. Hover to preview, tap to open it on TikTok.",
     follow: "Follow on TikTok", video: "TikTok video",
   },
   socials: {
@@ -188,7 +188,7 @@ const en = {
     desc: {
       tiktok: "Programming tips and content", instagram: "Daily life and projects",
       youtube: "Tutorials and development on video", facebook: "News and community", github: "Open source and repositories",
-      workana: "Freelance profile and projects", linktree: "All my links",
+      workana: "Freelance profile and projects",
     },
   },
   contact: {
@@ -288,7 +288,7 @@ const fr = {
   },
   reels: {
     eyebrow: "Reels", title: "Du contenu court et direct.",
-    text: "Astuces rapides sur la programmation, l'IA et la vie d'ingénieur. Touchez ou survolez un reel pour l'arrêter et le lire.",
+    text: "Astuces rapides sur la programmation, l'IA et la vie d'ingénieur. Survolez pour un aperçu, touchez pour l'ouvrir sur TikTok.",
     follow: "Suivre sur TikTok", video: "Vidéo TikTok",
   },
   socials: {
@@ -297,7 +297,7 @@ const fr = {
     desc: {
       tiktok: "Astuces et contenu de programmation", instagram: "Quotidien et projets",
       youtube: "Tutoriels et développement en vidéo", facebook: "Actualités et communauté", github: "Open source et dépôts",
-      workana: "Profil freelance et projets", linktree: "Tous mes liens",
+      workana: "Profil freelance et projets",
     },
   },
   contact: {

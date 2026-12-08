@@ -1,6 +1,8 @@
 import axios from 'axios';
 
-export const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:4010';
+import { linkBackend } from '../validation/url';
+
+export const API_URL = (linkBackend || 'http://localhost:4010').replace(/\/$/, '');
 
 const api = axios.create({ baseURL: API_URL, headers: { 'Content-Type': 'application/json' } });
 

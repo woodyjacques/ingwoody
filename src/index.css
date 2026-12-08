@@ -176,7 +176,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 /* ───────────── Socials ───────────── */
 .socials { background: var(--surface); }
-.socials__grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+.socials__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
 .social {
   --c: var(--forest);
   display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem;
@@ -197,7 +197,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 .social--facebook { --c: #1877f2; }
 .social--github { --c: #24292f; }
 .social--workana { --c: #2a7a60; }
-.social--linktree { --c: #3c8a5a; }
 
 /* ───────────── Contact ───────────── */
 .contact { background: var(--ink); color: #fff; position: relative; overflow: hidden; }
@@ -443,6 +442,12 @@ ul { margin: 0; padding: 0; list-style: none; }
 .tt { display: flex; flex-direction: column; gap: 0.5rem; }
 .tt__frame { position: relative; width: 100%; aspect-ratio: 325 / 578; border-radius: 16px; overflow: hidden; background: #0f1512; box-shadow: var(--shadow-sm); }
 .tt__frame iframe { position: absolute; left: 0; top: 0; width: 325px; height: 578px; border: 0; background: #000; transform-origin: top left; transform: scale(var(--tt-scale, 1)); }
+.tt__frame--video { display: block; cursor: pointer; }
+.tt__frame--video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+.tt__state { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,0.45); color: #fff; font-size: 1rem; padding-left: 3px; backdrop-filter: blur(4px); transition: opacity 0.25s ease; pointer-events: none; }
+.tt__frame--video.is-playing .tt__state { opacity: 0; }
+.tt__badge { position: absolute; left: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.6rem; border-radius: 999px; background: rgba(0,0,0,0.55); color: #fff; font-size: 0.74rem; font-weight: 700; backdrop-filter: blur(6px); text-decoration: none; }
+.tt__frame--video:hover .tt__badge { background: var(--forest); }
 .tt__title { font-size: 0.84rem; font-weight: 700; color: var(--ink); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tt__title:hover { color: var(--forest); }
 .slider--tiktok .slider__item { width: 220px; }
@@ -559,7 +564,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 [data-theme="dark"] .slider__item .site { background: var(--surface); }
 
 /* ── Talento (talento.ingwoody.com) ───────────────────────────── */
-.talento { padding: 0 0 clamp(3rem, 6vw, 5rem); }
+.talento { padding: clamp(2.5rem, 5vw, 4rem) 0 clamp(3rem, 6vw, 5rem); }
 .talento__card {
   position: relative; overflow: hidden; text-align: center;
   padding: clamp(2.2rem, 5vw, 4rem) clamp(1.4rem, 4vw, 3.5rem);
@@ -573,3 +578,4 @@ ul { margin: 0; padding: 0; list-style: none; }
 .talento__actions { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem; margin-top: 1.8rem; }
 .talento__note { position: relative; margin-top: 1rem; color: var(--muted); font-size: 0.9rem; font-weight: 600; }
 .talento__actions .btn--lg { width: auto; }
+

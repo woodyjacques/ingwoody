@@ -34,6 +34,14 @@ export class Company {
   @Column({ type: 'varchar', length: 80 })
   contactName: string;
 
+  /** Logo en el bucket (carpeta logos/). */
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  logoKey: string | null;
+
+  /** Descripción corta que ven los juniors cuando la empresa los contacta. */
+  @Column({ type: 'text', nullable: true })
+  about: string | null;
+
   @Column({ type: 'int', default: 0 })
   credits: number;
 

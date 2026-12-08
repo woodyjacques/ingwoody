@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import authService, { homeFor } from '../../services/authService';
 import { errorMessage } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { Field, Input } from '../../components/ui';
+import { Field, Input, PasswordInput } from '../../components/ui';
 
 export function Login() {
   const [email, setEmail] = useState('');
@@ -46,7 +46,7 @@ export function Login() {
         {params.get('expirada') && <p className="alert alert--warn mb-4">Tu sesión venció. Entra de nuevo.</p>}
         <div className="grid gap-4">
           <Field label="Correo"><Input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@correo.com" /></Field>
-          <Field label="Contraseña"><Input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" /></Field>
+          <Field label="Contraseña"><PasswordInput required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" /></Field>
           {unverified && (
             <div className="alert alert--warn flex flex-wrap items-center justify-between gap-2">
               <span>Confirma tu correo para entrar.</span>

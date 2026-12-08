@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, IsUrl, Length, MaxLength, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, IsUrl, Length, Matches, MaxLength, ValidateIf } from 'class-validator';
+import { GITHUB_PROFILE_RE, normalizeGithubUrl } from '../../common/utils/github';
 import { STACK_OPTIONS } from '../../common/constants/stack';
 
 /** Campo opcional que el formulario manda como "" cuando se deja vacío: lo guardamos como null. */
@@ -20,10 +21,11 @@ export class UpdateProfileDto {
 
   @IsOptional()
   @EmptyToNull()
+  @Transform(({ value }) => (value === null ? null : normalizeGithubUrl(value)))
   @ValidateIf((_, v) => v !== null)
   @IsString()
   @MaxLength(255)
-  @IsUrl({ require_protocol: true, host_whitelist: ['github.com', 'www.github.com'] }, { message: 'Debe ser un enlace a github.com (con https://)' })
+  @Matches(GITHUB_PROFILE_RE, { message: 'El enlace de GitHub debe ser un perfil: https://github.com/usuario' })
   githubUrl?: string | null;
 
   @IsOptional()

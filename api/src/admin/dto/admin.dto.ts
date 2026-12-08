@@ -1,9 +1,15 @@
-import { IsArray, IsBoolean, IsInt, IsNumber, IsOptional, IsString, Length, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { IsArray, IsBoolean, IsInt, IsISO8601, IsNumber, IsOptional, IsString, Length, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class SuspendDto {
   @IsBoolean() suspended: boolean;
   @IsOptional() @IsString() @MaxLength(255) reason?: string;
+}
+
+/** Política individual del examen. `null` quita la excepción; omitir deja el valor como está. */
+export class ExamPolicyDto {
+  @IsOptional() @ValidateIf((o) => o.cooldownDays !== null) @IsInt() @Min(0) @Max(365) cooldownDays?: number | null;
+  @IsOptional() @ValidateIf((o) => o.retakeAt !== null) @IsISO8601() retakeAt?: string | null;
 }
 
 export class NoteDto {
