@@ -7,8 +7,6 @@ import { Marquee } from '../../components/Marquee';
 import { Avatar } from '../../components/ui';
 import { countryLabel } from '../../data/stack';
 
-const n = (v: number) => v.toLocaleString('es');
-
 export function Landing() {
   const [stats, setStats] = useState<PublicStats | null>(null);
   const [show, setShow] = useState<Showcase | null>(null);
@@ -54,26 +52,34 @@ export function Landing() {
             <p className="mt-5 text-sm font-semibold text-muted">¿Ya tienes cuenta? <Link to="/entrar" className="text-forest">Entrar</Link></p>
           </div>
 
-          <div className="reveal grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
-            <div className="card">
-              <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted">Juniors evaluados</p>
-              <p className="mt-1 font-head text-4xl font-semibold text-forest">{stats ? n(stats.juniorsEvaluated) : '—'}</p>
-              <p className="text-sm text-muted">con examen técnico calificado</p>
+          <div className="reveal grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+            <div className="card flex gap-3">
+              <ListChecks className="mt-0.5 shrink-0 text-forest" size={22} />
+              <div>
+                <p className="font-head text-lg font-semibold">Examen técnico gratis</p>
+                <p className="text-sm text-muted">Tu puntaje demuestra lo que sabes, sin depender del currículo.</p>
+              </div>
             </div>
-            <div className="card">
-              <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted">Empresas registradas</p>
-              <p className="mt-1 font-head text-4xl font-semibold">{stats ? n(stats.companies) : '—'}</p>
-              <p className="text-sm text-muted">buscando talento en español</p>
+            <div className="card flex gap-3">
+              <ShieldCheck className="mt-0.5 shrink-0 text-forest" size={22} />
+              <div>
+                <p className="font-head text-lg font-semibold">Perfiles revisados</p>
+                <p className="text-sm text-muted">Juniors y empresas pasan una revisión antes de aparecer en la plataforma.</p>
+              </div>
             </div>
-            <div className="card">
-              <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted">Conexiones logradas</p>
-              <p className="mt-1 font-head text-4xl font-semibold">{stats ? n(stats.contactsAccepted) : '—'}</p>
-              <p className="text-sm text-muted">contactos aceptados</p>
+            <div className="card flex gap-3">
+              <BadgeCheck className="mt-0.5 shrink-0 text-forest" size={22} />
+              <div>
+                <p className="font-head text-lg font-semibold">Contacto directo</p>
+                <p className="text-sm text-muted">Cuando hay interés mutuo, ambos reciben el correo del otro. Sin intermediarios.</p>
+              </div>
             </div>
-            <Link to="/vacantes" className="card transition hover:-translate-y-0.5 hover:shadow-md">
-              <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted">Vacantes abiertas</p>
-              <p className="mt-1 font-head text-4xl font-semibold text-forest">{stats ? n(stats.jobsOpen) : '—'}</p>
-              <p className="text-sm font-bold text-forest">Ver vacantes →</p>
+            <Link to="/vacantes" className="card flex gap-3 transition hover:-translate-y-0.5 hover:shadow-md">
+              <Briefcase className="mt-0.5 shrink-0 text-forest" size={22} />
+              <div>
+                <p className="font-head text-lg font-semibold">Vacantes para juniors</p>
+                <p className="text-sm font-bold text-forest">Ver vacantes →</p>
+              </div>
             </Link>
           </div>
         </div>
