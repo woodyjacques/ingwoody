@@ -19,11 +19,12 @@
 # Cabeceras de seguridad para todo el sitio.
 # - CSP: solo scripts propios (nada inline); estilos propios + Google Fonts; imágenes de cualquier https (fotos y logos del bucket);
 #   llamadas solo a la API; nadie puede meter el sitio en un iframe.
+# - Meta Pixel: script de connect.facebook.net, imágenes/llamadas/iframes a www.facebook.com.
 # Si cambias el dominio de la API, actualiza connect-src.
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://api.talento.ingwoody.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https: https://www.facebook.com; connect-src 'self' https://api.talento.ingwoody.com https://www.facebook.com https://connect.facebook.net; frame-src 'self' https://www.facebook.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
