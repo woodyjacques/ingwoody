@@ -40,6 +40,8 @@ export function Privacy() {
       <p>Tu perfil público muestra nombre, foto, país, stack, puntaje, nivel y el resumen de tu CV. Nunca tu correo, teléfono ni fecha de nacimiento. Puedes ocultar tu perfil cuando quieras.</p>
       <h2>Inteligencia artificial</h2>
       <p>El texto de tu CV y tu stack se envían a un proveedor de IA (Anthropic) para resumir el CV y generar las preguntas del examen. El examen se corrige en nuestros servidores. No se usan para entrenar modelos.</p>
+      <h2>Publicidad y medición</h2>
+      <p>Usamos el píxel de Meta (Facebook e Instagram) para medir el rendimiento de nuestros anuncios: registra las páginas que visitas y cuándo completas un registro. Si usas un bloqueador de anuncios, el píxel simplemente no se carga y la plataforma funciona igual.</p>
       <h2>Dónde se guardan</h2>
       <p>Base de datos en Clever Cloud; archivos (fotos, CV) en Clever Cloud Cellar; correos a través de Resend; pagos a través de PayPal (no almacenamos datos de tarjetas).</p>
       <h2>Eliminar tu cuenta</h2>

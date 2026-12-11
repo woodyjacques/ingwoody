@@ -83,6 +83,7 @@ export function RegisterJunior() {
     setBusy(true);
     try {
       await authService.registerJunior({ ...f, email: f.email.trim().toLowerCase(), githubUrl: f.githubUrl || undefined });
+      window.fbq?.('track', 'CompleteRegistration', { content_name: 'junior' });
       setSent(true);
     } catch (err) { toast.error(errorMessage(err)); } finally { setBusy(false); }
   };
@@ -136,6 +137,7 @@ export function RegisterCompany() {
     setBusy(true);
     try {
       await authService.registerCompany({ ...f, email: f.email.trim().toLowerCase(), website: f.website || undefined });
+      window.fbq?.('track', 'Lead', { content_name: 'empresa' });
       setSent(true);
     } catch (err) { toast.error(errorMessage(err)); } finally { setBusy(false); }
   };

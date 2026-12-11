@@ -35,11 +35,13 @@ import { AdminExams, AdminExamDetail } from '../pages/admin/AdminExams';
 import { AdminOrders } from '../pages/admin/AdminOrders';
 import { AdminContacts } from '../pages/admin/AdminContacts';
 import { AdminSettings } from '../pages/admin/AdminSettings';
+import { MetaPageView } from '../components/MetaPageView';
 
 function Root() {
   return (
     <>
       <ScrollRestoration />
+      <MetaPageView />
       <Outlet />
     </>
   );
